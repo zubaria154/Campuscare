@@ -1,0 +1,650 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CampusCare — 6-Week Project Gantt Chart</title>
+  <!-- Load Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Load Inter Font -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    body {
+      background-color: #f8fafc;
+      color: #0f172a;
+      -webkit-font-smoothing: antialiased;
+    }
+    .gantt-scroll::-webkit-scrollbar {
+      height: 8px;
+      width: 8px;
+    }
+    .gantt-scroll::-webkit-scrollbar-track {
+      background: #f1f5f9;
+      border-radius: 9999px;
+    }
+    .gantt-scroll::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    .gantt-scroll::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+    .task-bar {
+      transition: transform 150ms ease, box-shadow 150ms ease, background-color 200ms ease, border-color 200ms ease;
+    }
+    .task-bar:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 6px 14px -4px rgba(15, 23, 42, 0.1);
+    }
+    .drawer-backdrop {
+      transition: opacity 220ms ease;
+    }
+    .drawer-panel {
+      transition: transform 240ms cubic-bezier(0.16, 1, 0.3, 1);
+    }
+  </style>
+</head>
+<body class="font-sans min-h-screen flex flex-col">
+
+  <!-- Top Header -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5">
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+        <!-- Title & Subtitle -->
+        <div class="flex items-center gap-3.5">
+          <div class="w-10 h-10 rounded-xl bg-slate-900 text-white flex items-center justify-center shrink-0 shadow-sm">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+            </svg>
+          </div>
+          <div>
+            <h1 class="text-lg sm:text-xl font-semibold tracking-tight text-slate-900">CampusCare — 6-Week Project Gantt Chart</h1>
+            <p class="text-xs sm:text-sm text-slate-500">6-Week Agile Roadmap &bull; 5-Member Team</p>
+          </div>
+        </div>
+
+        <!-- Phase / View Tabs -->
+        <div class="inline-flex flex-wrap bg-slate-100 p-1 rounded-xl border border-slate-200/80 self-start lg:self-auto gap-0.5" role="group" aria-label="Phase View Toggle">
+          <button type="button" data-phase="all" class="phase-toggle px-3 py-1.5 text-xs font-medium rounded-lg transition-all bg-white text-slate-900 shadow-sm">
+            All 6 Weeks
+          </button>
+          <button type="button" data-phase="1" class="phase-toggle px-3 py-1.5 text-xs font-medium rounded-lg transition-all text-slate-600 hover:text-slate-900">
+            Phase 1 (W1&ndash;W2)
+          </button>
+          <button type="button" data-phase="2" class="phase-toggle px-3 py-1.5 text-xs font-medium rounded-lg transition-all text-slate-600 hover:text-slate-900">
+            Phase 2 (W3&ndash;W4)
+          </button>
+          <button type="button" data-phase="3" class="phase-toggle px-3 py-1.5 text-xs font-medium rounded-lg transition-all text-slate-600 hover:text-slate-900">
+            Phase 3 (W5&ndash;W6)
+          </button>
+        </div>
+      </div>
+
+      <!-- Live Summary Stats -->
+      <div class="mt-5 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+        <div class="bg-slate-50/80 border border-slate-200/80 rounded-xl px-4 py-2.5 flex items-center justify-between">
+          <span class="text-xs font-medium text-slate-500">Total Tasks</span>
+          <span id="stat-total" class="text-base font-semibold text-slate-900 tabular-nums">30</span>
+        </div>
+        <div class="bg-teal-50/60 border border-teal-200/70 rounded-xl px-4 py-2.5 flex items-center justify-between">
+          <span class="text-xs font-medium text-teal-700">Done</span>
+          <span id="stat-done" class="text-base font-semibold text-teal-800 tabular-nums">0</span>
+        </div>
+        <div class="bg-indigo-50/60 border border-indigo-200/70 rounded-xl px-4 py-2.5 flex items-center justify-between">
+          <span class="text-xs font-medium text-indigo-700">In Progress</span>
+          <span id="stat-progress" class="text-base font-semibold text-indigo-800 tabular-nums">0</span>
+        </div>
+        <div class="bg-amber-50/60 border border-amber-200/70 rounded-xl px-4 py-2.5 flex items-center justify-between">
+          <span class="text-xs font-medium text-amber-700">In Review</span>
+          <span id="stat-review" class="text-base font-semibold text-amber-800 tabular-nums">0</span>
+        </div>
+        <div class="col-span-2 sm:col-span-3 lg:col-span-1 bg-slate-50/80 border border-slate-200/80 rounded-xl px-4 py-2.5 flex flex-col justify-center gap-1.5">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-medium text-slate-500">Overall Progress</span>
+            <span id="stat-percent" class="text-sm font-semibold text-slate-900 tabular-nums">0%</span>
+          </div>
+          <div class="w-full h-1.5 bg-slate-200 rounded-full overflow-hidden">
+            <div id="stat-bar" class="h-full bg-teal-600 rounded-full transition-all duration-300" style="width: 0%"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Role Filter Pills -->
+      <div class="mt-4 flex flex-wrap items-center gap-2" id="role-filters">
+        <span class="text-xs font-medium text-slate-400 mr-1">Filter Role:</span>
+        <!-- Populated by JS -->
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+    <!-- Helper Hint -->
+    <div class="mb-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-xs text-slate-400">
+      <span>Milestones mark the end of Week 2 (M1), Week 4 (M2), and Week 6 (M3).</span>
+      <span>Click any task bar to view branch, deliverable details, or update status.</span>
+    </div>
+
+    <!-- Gantt Chart Card -->
+    <div class="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden">
+      <div class="gantt-scroll overflow-x-auto">
+        <div id="gantt-root" class="min-w-[880px] w-full">
+          <!-- Rendered by JavaScript -->
+        </div>
+      </div>
+    </div>
+
+    <!-- Bottom Legend & Reset Control -->
+    <div class="mt-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pt-1">
+      <div class="flex flex-wrap items-center gap-4 text-xs text-slate-500">
+        <span class="inline-flex items-center gap-1.5">
+          <span class="w-2.5 h-2.5 rounded-full bg-slate-300"></span> Not Started
+        </span>
+        <span class="inline-flex items-center gap-1.5">
+          <span class="w-2.5 h-2.5 rounded-full bg-indigo-500"></span> In Progress
+        </span>
+        <span class="inline-flex items-center gap-1.5">
+          <span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span> In Review
+        </span>
+        <span class="inline-flex items-center gap-1.5">
+          <span class="w-2.5 h-2.5 rounded-full bg-teal-600"></span> Done
+        </span>
+        <span class="inline-flex items-center gap-1.5">
+          <span class="w-2 h-2 rotate-45 bg-slate-800 inline-block"></span> Milestone (M1&ndash;M3)
+        </span>
+      </div>
+
+      <div class="flex items-center gap-3 text-xs">
+        <span class="text-slate-400 hidden sm:inline">Saved locally in browser</span>
+        <button id="reset-btn" type="button" class="px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-600 hover:text-slate-900 hover:border-slate-300 font-medium transition-colors shadow-sm">
+          Reset to Default
+        </button>
+      </div>
+    </div>
+  </main>
+
+  <!-- Slide-over Task Detail Drawer -->
+  <div id="drawer-container" class="fixed inset-0 z-50 pointer-events-none" aria-hidden="true">
+    <!-- Backdrop -->
+    <div id="drawer-backdrop" class="drawer-backdrop absolute inset-0 bg-slate-900/25 backdrop-blur-[1px] opacity-0"></div>
+
+    <!-- Panel -->
+    <aside id="drawer-panel" class="drawer-panel absolute top-0 right-0 h-full w-full max-w-md bg-white shadow-2xl border-l border-slate-200 translate-x-full flex flex-col">
+      <!-- Drawer Header -->
+      <div class="px-6 py-5 border-b border-slate-100 flex items-start justify-between gap-4">
+        <div>
+          <span id="drawer-role-badge" class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-slate-100 text-slate-700 mb-2">
+            Role
+          </span>
+          <h2 id="drawer-title" class="text-base sm:text-lg font-semibold text-slate-900 leading-snug">
+            Task Title
+          </h2>
+        </div>
+        <button id="drawer-close" type="button" class="p-2 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors" aria-label="Close details">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <!-- Drawer Body -->
+      <div class="p-6 flex-1 overflow-y-auto space-y-6">
+        <div class="grid grid-cols-2 gap-3">
+          <div class="bg-slate-50 border border-slate-200/80 rounded-xl p-3.5">
+            <div class="text-[11px] font-medium uppercase tracking-wider text-slate-400">Week Range</div>
+            <div id="drawer-weeks" class="mt-1 text-sm font-semibold text-slate-800">Week 1</div>
+          </div>
+          <div class="bg-slate-50 border border-slate-200/80 rounded-xl p-3.5">
+            <div class="text-[11px] font-medium uppercase tracking-wider text-slate-400">Phase</div>
+            <div id="drawer-phase" class="mt-1 text-sm font-semibold text-slate-800">Phase 1</div>
+          </div>
+        </div>
+
+        <!-- Status Selector -->
+        <div>
+          <label for="drawer-status" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2">
+            Task Status
+          </label>
+          <select id="drawer-status" class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-medium text-slate-900 shadow-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20">
+            <option value="Not Started">Not Started</option>
+            <option value="In Progress">In Progress</option>
+            <option value="In Review">In Review</option>
+            <option value="Done">Done</option>
+          </select>
+          <p class="mt-1.5 text-xs text-slate-400">Updates the Gantt bar, summary counters, and saves automatically.</p>
+        </div>
+
+        <!-- Git Branch -->
+        <div>
+          <div class="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2">Git Branch</div>
+          <div class="flex items-center justify-between gap-2 bg-slate-900 text-slate-100 rounded-xl px-3.5 py-2.5">
+            <code id="drawer-branch" class="text-xs sm:text-sm font-mono truncate">feature/branch-name</code>
+            <button id="copy-branch-btn" type="button" class="text-xs font-medium text-slate-300 hover:text-white bg-slate-800 hover:bg-slate-700 px-2.5 py-1 rounded-lg transition-colors shrink-0">
+              Copy
+            </button>
+          </div>
+          <div id="copy-feedback" class="hidden mt-1 text-xs text-teal-600 font-medium">Copied to clipboard!</div>
+        </div>
+
+        <!-- Deliverable Description -->
+        <div>
+          <div class="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2">Deliverable Description</div>
+          <div class="bg-slate-50 border border-slate-200/80 rounded-xl p-4 text-sm text-slate-700 leading-relaxed" id="drawer-notes">
+            Description goes here.
+          </div>
+        </div>
+      </div>
+
+      <!-- Drawer Footer -->
+      <div class="px-6 py-4 border-t border-slate-100 bg-slate-50/70 flex justify-end">
+        <button id="drawer-done-btn" type="button" class="px-4 py-2 rounded-xl bg-slate-900 text-white text-sm font-medium hover:bg-slate-800 transition-colors shadow-sm">
+          Done
+        </button>
+      </div>
+    </aside>
+  </div>
+
+  <script>
+    const ROLES = [
+      'PM / Frontend Lead',
+      'Tech Lead / Backend',
+      'DB & Backend Dev',
+      'Frontend & API Dev',
+      'Full-Stack / QA & DevOps',
+    ];
+
+    const ROLE_MEMBERS = {
+      'PM / Frontend Lead': 'Zubaria',
+      'Tech Lead / Backend': 'Tang',
+      'DB & Backend Dev': 'Paul',
+      'Frontend & API Dev': 'Phyu',
+      'Full-Stack / QA & DevOps': 'Agee',
+    };
+
+    const MILESTONES = {
+      2: 'M1: Foundation Approved',
+      4: 'M2: Feature Complete & Real-Time',
+      6: 'M3: Final Submission & Live Demo',
+    };
+
+    const PHASES = {
+      1: { label: 'Phase 1: Foundation & Setup', range: 'W1–W2', start: 1, end: 2 },
+      2: { label: 'Phase 2: Core & Real-Time Build', range: 'W3–W4', start: 3, end: 4 },
+      3: { label: 'Phase 3: Testing, Security & Release', range: 'W5–W6', start: 5, end: 6 },
+    };
+
+    const DEFAULT_TASKS = [
+      // 1. PM / Frontend Lead
+      { id: 'pm-w1', role: 'PM / Frontend Lead', title: 'Project plan, Gantt, wireframes & /api/v1/ contract', start: 1, end: 1, branch: 'docs/wireframes', status: 'Done', notes: 'Finalize the project plan, Gantt timeline, low-to-mid fidelity wireframes, and lock the /api/v1/ API contract.' },
+      { id: 'pm-w2', role: 'PM / Frontend Lead', title: 'Vue layouts, header/sidebar/cards & routing', start: 2, end: 2, branch: 'feature/frontend-templates', status: 'Done', notes: 'Build reusable Vue 3 layout shell, header, sidebar, card components, and role-based Vue Router guards.' },
+      { id: 'pm-w3', role: 'PM / Frontend Lead', title: 'Staff dashboard queue & status UI', start: 3, end: 3, branch: 'feature/staff-dashboard', status: 'In Progress', notes: 'Deliver the maintenance staff assigned-issue queue, priority sorting controls, and status update workflow UI.' },
+      { id: 'pm-w4', role: 'PM / Frontend Lead', title: 'Admin dashboard, charts & SLA views', start: 4, end: 4, branch: 'feature/admin-dashboard', status: 'Not Started', notes: 'Build admin KPI cards, category/location charts, user/department management tables, and SLA compliance views.' },
+      { id: 'pm-w5', role: 'PM / Frontend Lead', title: 'UI polish, responsiveness & merge develop→main', start: 5, end: 5, branch: 'develop', status: 'Not Started', notes: 'Review open frontend PRs, refine responsive spacing and accessibility basics, and prepare develop→main release merge.' },
+      { id: 'pm-w6', role: 'PM / Frontend Lead', title: 'Slides, contribution report & live demo rehearsal', start: 6, end: 6, branch: 'main', status: 'Not Started', notes: 'Finalize presentation slides, team contribution report, and rehearse the 15-minute live end-to-end demo.' },
+
+      // 2. Tech Lead / Backend
+      { id: 'tl-w1', role: 'Tech Lead / Backend', title: 'Architecture diagram, Laravel 10+, Docker & CI setup', start: 1, end: 1, branch: 'main/develop', status: 'Done', notes: 'Stand up architecture diagram, Laravel 10+ scaffold, Docker Compose (PHP/DB/Redis/Nginx), and CI workflow.' },
+      { id: 'tl-w2', role: 'Tech Lead / Backend', title: 'Sanctum auth, RBAC, Gates/Policies & API Resources', start: 2, end: 2, branch: 'feature/authentication', status: 'In Review', notes: 'Implement Laravel Sanctum authentication, role-based Gates/Policies, Form Request validation, and API Resources.' },
+      { id: 'tl-w3', role: 'Tech Lead / Backend', title: 'Issue workflow events & Echo/Pusher WebSockets', start: 3, end: 3, branch: 'feature/real-time', status: 'Not Started', notes: 'Wire broadcasting events for status transitions and live comments via Laravel Echo and Pusher/Redis.' },
+      { id: 'tl-w4', role: 'Tech Lead / Backend', title: 'Queue jobs, notifications & soft-delete/audit hooks', start: 4, end: 4, branch: 'feature/notifications', status: 'Not Started', notes: 'Build asynchronous notification queue jobs, scheduled stale-issue jobs, soft deletes, and audit log hooks.' },
+      { id: 'tl-w5', role: 'Tech Lead / Backend', title: 'OWASP Top 10 audit, rate-limiting & perf tuning', start: 5, end: 5, branch: 'hotfix/*', status: 'Not Started', notes: 'Audit SQLi/XSS/CSRF/mass-assignment protections, verify login/API rate limiting, and optimize response times.' },
+      { id: 'tl-w6', role: 'Tech Lead / Backend', title: 'Cloud staging/prod deploy & CI/CD finalization', start: 6, end: 6, branch: 'main', status: 'Not Started', notes: 'Deploy to cloud staging/production URL, verify HTTPS/.env config, and confirm final passing CI/CD pipeline.' },
+
+      // 3. DB & Backend Dev
+      { id: 'db-w1', role: 'DB & Backend Dev', title: '12-table ERD & index design', start: 1, end: 1, branch: 'feature/database', status: 'Done', notes: 'Design normalized 12-table ERD with foreign keys, deliberate ON DELETE rules, and performance indexes.' },
+      { id: 'db-w2', role: 'DB & Backend Dev', title: 'Migrations, factories, seeders & Eloquent relations', start: 2, end: 2, branch: 'feature/database', status: 'Done', notes: 'Implement Laravel migrations, model factories, seeders, and one-to-many / polymorphic Eloquent relationships.' },
+      { id: 'db-w3', role: 'DB & Backend Dev', title: 'Base Issue CRUD, status history & comment APIs', start: 3, end: 3, branch: 'feature/issue-crud-api', status: 'In Progress', notes: 'Deliver issue CRUD endpoints, atomic issue_history transition logging, and public/internal comment endpoints.' },
+      { id: 'db-w4', role: 'DB & Backend Dev', title: 'Multi-facet search/filter, pagination & SLA analytics APIs', start: 4, end: 4, branch: 'feature/search-filter', status: 'Not Started', notes: 'Add keyword search, category/status/priority/location filters, pagination, and SLA compliance analytics queries.' },
+      { id: 'db-w5', role: 'DB & Backend Dev', title: 'Query optimization, backup/restore command & demo seeders', start: 5, end: 5, branch: 'feature/database', status: 'Not Started', notes: 'Tune slow queries with EXPLAIN/indexes, verify backup/restore Artisan command, and finalize realistic demo seeders.' },
+      { id: 'db-w6', role: 'DB & Backend Dev', title: 'DB dump, installation guide & API schema docs', start: 6, end: 6, branch: 'docs/', status: 'Not Started', notes: 'Export clean database dump, document local/cloud installation steps, and finalize API schema documentation.' },
+
+      // 4. Frontend & API Dev
+      { id: 'fe-w1', role: 'Frontend & API Dev', title: 'Vue 3 SPA, Router, Pinia stores & UI inventory', start: 1, end: 1, branch: 'feature/api-integration', status: 'Done', notes: 'Scaffold Vue 3 Composition API SPA, Vue Router, Pinia state stores, and shared UI component inventory.' },
+      { id: 'fe-w2', role: 'Frontend & API Dev', title: 'Report form, validation, photo upload UI & Axios', start: 2, end: 2, branch: 'feature/api-integration', status: 'In Review', notes: 'Build issue reporting form with client/server validation, photo upload preview, and configured Axios client.' },
+      { id: 'fe-w3', role: 'Frontend & API Dev', title: 'Live comment thread, bookmarks & feedback UI', start: 3, end: 3, branch: 'feature/comments-system', status: 'Not Started', notes: 'Implement real-time threaded comments (separating internal staff notes), issue bookmarks, and 1–5 star feedback UI.' },
+      { id: 'fe-w4', role: 'Frontend & API Dev', title: 'Live notification badge, Echo listener & signed URLs', start: 4, end: 4, branch: 'feature/notifications', status: 'Not Started', notes: 'Connect Laravel Echo listeners for live notification badges/status updates and signed-URL attachment downloads.' },
+      { id: 'fe-w5', role: 'Frontend & API Dev', title: 'Cross-browser (Chrome/Firefox/Edge) & mobile fixes', start: 5, end: 5, branch: 'feature/api-integration', status: 'Not Started', notes: 'Run cross-browser and responsive viewport testing on mobile, tablet, and desktop; resolve UI inconsistencies.' },
+      { id: 'fe-w6', role: 'Frontend & API Dev', title: 'Final UX bug fixes & optional PWA polish', start: 6, end: 6, branch: 'feature/pwa-layer', status: 'Not Started', notes: 'Clear final demo-blocking UX bugs and optionally polish PWA manifest/offline draft support.' },
+
+      // 5. Full-Stack / QA & DevOps
+      { id: 'qa-w1', role: 'Full-Stack / QA & DevOps', title: 'Meeting minutes, risk log, test plan & OpenAPI draft', start: 1, end: 1, branch: 'docs/', status: 'Done', notes: 'Maintain meeting minutes, risk/challenges log, initial QA test plan outline, and OpenAPI 3.0 draft.' },
+      { id: 'qa-w2', role: 'Full-Stack / QA & DevOps', title: 'Auth & CRUD PHPUnit feature tests + CI checks', start: 2, end: 2, branch: '.github/workflows/ci.yml', status: 'In Progress', notes: 'Write PHPUnit feature tests for authentication, RBAC, and issue CRUD; enforce passing CI checks on PRs.' },
+      { id: 'qa-w3', role: 'Full-Stack / QA & DevOps', title: 'Comments, notifications & search integration tests', start: 3, end: 3, branch: 'feature/tests', status: 'Not Started', notes: 'Expand integration tests covering threaded comments, internal-note privacy, notifications, and search/filters.' },
+      { id: 'qa-w4', role: 'Full-Stack / QA & DevOps', title: 'Laravel Dusk/Cypress E2E flows & Swagger UI', start: 4, end: 4, branch: 'feature/tests', status: 'Not Started', notes: 'Automate end-to-end browser flows for report → assign → resolve → feedback and publish interactive Swagger UI.' },
+      { id: 'qa-w5', role: 'Full-Stack / QA & DevOps', title: '>=70% coverage audit, bug triage & security checks', start: 5, end: 5, branch: 'docs/', status: 'Not Started', notes: 'Verify >=70% automated test coverage target, triage remaining bugs, and support security/auth-bypass checks.' },
+      { id: 'qa-w6', role: 'Full-Stack / QA & DevOps', title: 'Test report, role-based user manual & peer evaluations', start: 6, end: 6, branch: 'docs/', status: 'Not Started', notes: 'Compile final test report, role-based user manual with screenshots, and collect team peer evaluations.' },
+    ];
+
+    const STORAGE_KEY = 'campuscare_6week_gantt_v1';
+
+    let tasks = loadTasks();
+    let currentPhase = 'all'; // 'all' | '1' | '2' | '3'
+    let activeRole = 'All';   // 'All' | role name
+    let selectedTaskId = null;
+
+    function loadTasks() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+        return DEFAULT_TASKS.map((task) => ({
+          ...task,
+          status: saved[task.id] || task.status,
+        }));
+      } catch (e) {
+        return DEFAULT_TASKS.map((t) => ({ ...t }));
+      }
+    }
+
+    function saveStatuses() {
+      try {
+        const map = {};
+        tasks.forEach((t) => {
+          map[t.id] = t.status;
+        });
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(map));
+      } catch (e) {
+        // Ignore storage restrictions
+      }
+    }
+
+    function getStatusClasses(status) {
+      switch (status) {
+        case 'Done':
+          return {
+            bar: 'bg-teal-50/90 border-teal-300 text-teal-900 hover:border-teal-400',
+            dot: 'bg-teal-600',
+          };
+        case 'In Progress':
+          return {
+            bar: 'bg-indigo-50/90 border-indigo-300 text-indigo-900 hover:border-indigo-400',
+            dot: 'bg-indigo-500',
+          };
+        case 'In Review':
+          return {
+            bar: 'bg-amber-50/90 border-amber-300 text-amber-900 hover:border-amber-400',
+            dot: 'bg-amber-500',
+          };
+        default:
+          return {
+            bar: 'bg-slate-50 border-slate-200 text-slate-700 hover:border-slate-300',
+            dot: 'bg-slate-300',
+          };
+      }
+    }
+
+    function getPhaseLabelForWeek(weekNum) {
+      if (weekNum <= 2) return PHASES[1].label;
+      if (weekNum <= 4) return PHASES[2].label;
+      return PHASES[3].label;
+    }
+
+    function updateSummaryStats() {
+      const total = tasks.length;
+      const done = tasks.filter((t) => t.status === 'Done').length;
+      const inProgress = tasks.filter((t) => t.status === 'In Progress').length;
+      const inReview = tasks.filter((t) => t.status === 'In Review').length;
+      const percent = total > 0 ? Math.round((done / total) * 100) : 0;
+
+      document.getElementById('stat-total').textContent = total;
+      document.getElementById('stat-done').textContent = done;
+      document.getElementById('stat-progress').textContent = inProgress;
+      document.getElementById('stat-review').textContent = inReview;
+      document.getElementById('stat-percent').textContent = `${percent}%`;
+      document.getElementById('stat-bar').style.width = `${percent}%`;
+    }
+
+    function renderRoleFilters() {
+      const container = document.getElementById('role-filters');
+      container.querySelectorAll('button').forEach((btn) => btn.remove());
+
+      ['All', ...ROLES].forEach((role) => {
+        const isActive = activeRole === role;
+        const member = ROLE_MEMBERS[role];
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.textContent = role === 'All' ? 'All Roles' : `${role} — ${member}`;
+        btn.className = isActive
+          ? 'px-3 py-1.5 rounded-full text-xs font-medium bg-slate-900 text-white border border-slate-900 shadow-sm transition-colors'
+          : 'px-3 py-1.5 rounded-full text-xs font-medium bg-white text-slate-600 border border-slate-200 hover:border-slate-300 hover:text-slate-900 transition-colors';
+        btn.addEventListener('click', () => {
+          activeRole = role;
+          renderRoleFilters();
+          renderGantt();
+        });
+        container.appendChild(btn);
+      });
+    }
+
+    function renderGantt() {
+      const root = document.getElementById('gantt-root');
+      const startWeek = currentPhase === 'all' ? 1 : PHASES[currentPhase].start;
+      const endWeek = currentPhase === 'all' ? 6 : PHASES[currentPhase].end;
+      const totalWeeks = endWeek - startWeek + 1;
+      const visibleRoles = activeRole === 'All' ? ROLES : [activeRole];
+      const gridCols = `210px repeat(${totalWeeks}, minmax(0, 1fr))`;
+
+      // Phase Header Row
+      let phaseHeader = `<div class="px-4 py-2.5 text-xs font-semibold uppercase tracking-wider text-slate-500 border-r border-b border-slate-200 bg-slate-50 flex items-center">Team Role</div>`;
+      const visiblePhaseKeys = currentPhase === 'all' ? [1, 2, 3] : [Number(currentPhase)];
+      visiblePhaseKeys.forEach((pk, idx) => {
+        const p = PHASES[pk];
+        const borderR = idx < visiblePhaseKeys.length - 1 ? 'border-r' : '';
+        phaseHeader += `
+          <div style="grid-column: span 2 / span 2;" class="py-2.5 px-2 text-center text-xs font-semibold text-slate-700 bg-slate-50 ${borderR} border-b border-slate-200">
+            ${p.label} <span class="font-normal text-slate-400 ml-1">(${p.range})</span>
+          </div>`;
+      });
+
+      // Week Header Row with Milestone badges
+      let weekHeader = `<div class="px-4 py-2 text-[11px] font-medium text-slate-400 border-r border-b border-slate-200 bg-white flex items-center justify-between">
+        <span>Deliverable Swimlanes</span>
+        <span>${totalWeeks}w</span>
+      </div>`;
+      for (let w = startWeek; w <= endWeek; w++) {
+        const milestoneText = MILESTONES[w];
+        weekHeader += `
+          <div class="py-2 px-2 text-center border-r last:border-r-0 border-b border-slate-200 relative ${milestoneText ? 'bg-slate-900 text-white' : 'bg-white text-slate-700'}">
+            <div class="text-xs font-semibold">W${w}</div>
+            ${milestoneText
+              ? `<div class="text-[10px] font-medium text-slate-300 mt-0.5 truncate" title="${milestoneText}">${milestoneText}</div>`
+              : `<div class="text-[10px] text-slate-400 mt-0.5">Week ${w}</div>`}
+          </div>`;
+      }
+
+      // Role Swimlane Rows
+      let rowsHtml = '';
+      visibleRoles.forEach((role) => {
+        const roleTasks = tasks
+          .filter((t) => t.role === role && t.end >= startWeek && t.start <= endWeek)
+          .sort((a, b) => a.start - b.start || a.end - b.end);
+
+        const doneCount = tasks.filter((t) => t.role === role && t.status === 'Done').length;
+        const totalRoleTasks = tasks.filter((t) => t.role === role).length;
+        const rowHeight = 82;
+
+        // Vertical grid cells & milestone guide lines
+        let bgCells = '';
+        for (let w = startWeek; w <= endWeek; w++) {
+          const isMilestone = Boolean(MILESTONES[w]);
+          bgCells += `<div class="h-full border-r last:border-r-0 border-slate-100 relative ${isMilestone ? 'bg-slate-50/40' : ''}">
+            ${isMilestone ? `<div class="absolute inset-y-0 right-0 w-px border-r-2 border-dashed border-slate-400/70 pointer-events-none z-0"></div>` : ''}
+          </div>`;
+        }
+
+        // Task cards positioned across columns
+        let barsHtml = '';
+        roleTasks.forEach((task) => {
+          const clippedStart = Math.max(task.start, startWeek);
+          const clippedEnd = Math.min(task.end, endWeek);
+          const colStart = clippedStart - startWeek + 1;
+          const span = clippedEnd - clippedStart + 1;
+          const leftPct = ((colStart - 1) / totalWeeks) * 100;
+          const widthPct = (span / totalWeeks) * 100;
+          const style = getStatusClasses(task.status);
+
+          barsHtml += `
+            <button
+              type="button"
+              data-task-id="${task.id}"
+              title="${task.title} (W${task.start}) — ${task.status}"
+              class="task-bar absolute z-10 top-2.5 bottom-2.5 rounded-xl border px-3 py-2 flex flex-col justify-between text-left overflow-hidden cursor-pointer focus:outline-none focus:ring-2 focus:ring-indigo-500/40 ${style.bar}"
+              style="left: calc(${leftPct}% + 5px); width: calc(${widthPct}% - 10px);"
+            >
+              <div class="flex items-start gap-1.5 min-w-0">
+                <span class="w-2 h-2 rounded-full shrink-0 mt-1 ${style.dot}"></span>
+                <span class="text-[11px] font-medium leading-tight line-clamp-2">${task.title}</span>
+              </div>
+              <div class="flex items-center justify-between gap-2 text-[10px] opacity-75 font-mono truncate">
+                <span class="truncate">${task.branch}</span>
+              </div>
+            </button>`;
+        });
+
+        rowsHtml += `
+          <div class="border-b last:border-b-0 border-slate-200 hover:bg-slate-50/30 transition-colors" style="display: grid; grid-template-columns: ${gridCols};">
+            <div class="px-4 py-3 border-r border-slate-200 flex flex-col justify-center bg-white">
+              <div class="text-xs sm:text-sm font-semibold text-slate-900 leading-tight">${role}</div>
+              <div class="mt-0.5 text-xs font-medium text-indigo-600 leading-tight">${ROLE_MEMBERS[role] || ''}</div>
+              <div class="mt-1 text-[11px] text-slate-400 tabular-nums">${doneCount}/${totalRoleTasks} done</div>
+            </div>
+            <div class="relative" style="grid-column: span ${totalWeeks} / span ${totalWeeks}; height: ${rowHeight}px;">
+              <div class="absolute inset-0" style="display: grid; grid-template-columns: repeat(${totalWeeks}, minmax(0, 1fr));">
+                ${bgCells}
+              </div>
+              ${barsHtml}
+            </div>
+          </div>`;
+      });
+
+      root.innerHTML = `
+        <div style="display: grid; grid-template-columns: ${gridCols};">
+          ${phaseHeader}
+          ${weekHeader}
+        </div>
+        <div>
+          ${rowsHtml}
+        </div>
+      `;
+
+      root.querySelectorAll('[data-task-id]').forEach((el) => {
+        el.addEventListener('click', () => openDrawer(el.getAttribute('data-task-id')));
+      });
+    }
+
+    // Drawer logic
+    const drawerContainer = document.getElementById('drawer-container');
+    const drawerBackdrop = document.getElementById('drawer-backdrop');
+    const drawerPanel = document.getElementById('drawer-panel');
+    const drawerStatus = document.getElementById('drawer-status');
+    const copyFeedback = document.getElementById('copy-feedback');
+
+    function openDrawer(taskId) {
+      const task = tasks.find((t) => t.id === taskId);
+      if (!task) return;
+      selectedTaskId = task.id;
+
+      const member = ROLE_MEMBERS[task.role];
+      document.getElementById('drawer-role-badge').textContent = member ? `${task.role} — ${member}` : task.role;
+      document.getElementById('drawer-title').textContent = task.title;
+      document.getElementById('drawer-weeks').textContent =
+        task.start === task.end ? `Week ${task.start} (W${task.start})` : `Week ${task.start} – Week ${task.end}`;
+      document.getElementById('drawer-phase').textContent = getPhaseLabelForWeek(task.start);
+      document.getElementById('drawer-branch').textContent = task.branch;
+      document.getElementById('drawer-notes').textContent = task.notes;
+      drawerStatus.value = task.status;
+      copyFeedback.classList.add('hidden');
+
+      drawerContainer.classList.remove('pointer-events-none');
+      drawerContainer.setAttribute('aria-hidden', 'false');
+      requestAnimationFrame(() => {
+        drawerBackdrop.classList.remove('opacity-0');
+        drawerPanel.classList.remove('translate-x-full');
+      });
+    }
+
+    function closeDrawer() {
+      drawerBackdrop.classList.add('opacity-0');
+      drawerPanel.classList.add('translate-x-full');
+      drawerContainer.setAttribute('aria-hidden', 'true');
+      setTimeout(() => {
+        drawerContainer.classList.add('pointer-events-none');
+        selectedTaskId = null;
+      }, 240);
+    }
+
+    drawerStatus.addEventListener('change', (e) => {
+      if (!selectedTaskId) return;
+      const task = tasks.find((t) => t.id === selectedTaskId);
+      if (!task) return;
+      task.status = e.target.value;
+      saveStatuses();
+      updateSummaryStats();
+      renderGantt();
+    });
+
+    document.getElementById('copy-branch-btn').addEventListener('click', () => {
+      const text = document.getElementById('drawer-branch').textContent;
+      const textarea = document.createElement('textarea');
+      textarea.value = text;
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      document.body.appendChild(textarea);
+      textarea.select();
+      try {
+        document.execCommand('copy');
+        copyFeedback.classList.remove('hidden');
+        setTimeout(() => copyFeedback.classList.add('hidden'), 1800);
+      } catch (e) {}
+      document.body.removeChild(textarea);
+    });
+
+    document.querySelectorAll('.phase-toggle').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        currentPhase = btn.getAttribute('data-phase');
+        document.querySelectorAll('.phase-toggle').forEach((b) => {
+          if (b === btn) {
+            b.classList.add('bg-white', 'text-slate-900', 'shadow-sm');
+            b.classList.remove('text-slate-600');
+          } else {
+            b.classList.remove('bg-white', 'text-slate-900', 'shadow-sm');
+            b.classList.add('text-slate-600');
+          }
+        });
+        renderGantt();
+      });
+    });
+
+    document.getElementById('reset-btn').addEventListener('click', () => {
+      tasks = DEFAULT_TASKS.map((t) => ({ ...t }));
+      try {
+        localStorage.removeItem(STORAGE_KEY);
+      } catch (e) {}
+      updateSummaryStats();
+      renderGantt();
+    });
+
+    document.getElementById('drawer-close').addEventListener('click', closeDrawer);
+    document.getElementById('drawer-done-btn').addEventListener('click', closeDrawer);
+    drawerBackdrop.addEventListener('click', closeDrawer);
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && selectedTaskId) closeDrawer();
+    });
+
+    updateSummaryStats();
+    renderRoleFilters();
+    renderGantt();
+  </script>
+</body>
+</html>
