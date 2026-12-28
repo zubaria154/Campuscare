@@ -3,107 +3,89 @@
 namespace Database\Seeders;
 
 use App\Enums\IssueStatus;
-use App\Enums\Priority;
-use App\Models\Attachment;
-use App\Models\AuditLog;
+use App\Enums\UserRole;
 use App\Models\Category;
-use App\Models\Comment;
 use App\Models\Department;
-use App\Models\Feedback;
 use App\Models\Issue;
-use App\Models\IssueHistory;
-use App\Models\Location;
 use App\Models\User;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use LogicException;
 
 class DatabaseSeeder extends Seeder
 {
     public function run(): void
     {
         if (! app()->environment('local', 'testing')) {
-            return;
+            throw new LogicException('Sample data is only for local development and tests.');
         }
 
         DB::transaction(function () {
-            // A repeat run must never replace existing accounts or change their roles.
-            $emails = ['student@campuscare.test', 'staff@campuscare.test', 'admin@campuscare.test'];
-            if (User::withTrashed()->whereIn('email', $emails)->exists()) {
+            // Never grant access to a pre-existing account or attach demo records to it.
+            $emails = [];
+            foreach (UserRole::cases() as $role) {
+                $emails[$role->value] = $role->value.'@example.invalid';
+            }
+            if (User::whereIn('email', $emails)->exists()) {
                 return;
             }
 
-            $student = User::factory()->create(['name' => 'Demo Student', 'email' => $emails[0]]);
-            $staff = User::factory()->staff()->create(['name' => 'Demo Technician', 'email' => $emails[1]]);
-            $admin = User::factory()->admin()->create(['name' => 'Demo Admin', 'email' => $emails[2]]);
-
-            $department = Department::firstOrCreate(
-                ['name' => 'IT Services'],
-                ['lead_id' => $staff->id, 'is_service_team' => true, 'resolution_sla_hours' => 24],
-            );
-            $staff->department()->associate($department)->save();
-
-            $category = Category::firstOrCreate(['name' => 'Network'], [
-                'default_priority' => Priority::Medium,
-                'is_active' => true,
-            ]);
-            $location = Location::firstOrCreate(['building' => 'Library', 'floor' => 'Ground'], [
-                'is_active' => true,
-            ]);
-
-            $submitted = now()->subHours(2);
-            $issue = Issue::factory()->resolved()->create([
-                'reporter_id' => $student,
-                'assigned_to' => $staff,
-                'department_id' => $department,
-                'category_id' => $category,
-                'location_id' => $location,
-                'room_or_area' => 'Study area',
-                'priority' => $category->default_priority,
-                'created_at' => $submitted,
-                'sla_due_at' => $submitted->copy()->addHours($department->resolution_sla_hours ?? 24),
-            ]);
-
-            Attachment::factory()->create([
-                'issue_id' => $issue, 'uploaded_by' => $student, 'created_at' => $submitted,
-            ]);
-            Comment::factory()->create([
-                'issue_id' => $issue, 'user_id' => $staff, 'created_at' => $submitted->copy()->addHour(),
-            ]);
-            $student->followedIssues()->attach($issue);
-            Feedback::factory()->create(['issue_id' => $issue]);
-
-            $previous = null;
-            foreach ([
-                [IssueStatus::Submitted, $student],
-                [IssueStatus::Acknowledged, $admin],
-                [IssueStatus::Assigned, $admin],
-                [IssueStatus::InProgress, $staff],
-                [IssueStatus::Resolved, $staff],
-            ] as $step => [$status, $actor]) {
-                IssueHistory::factory()->create([
-                    'issue_id' => $issue,
-                    'changed_by' => $actor,
-                    'from_status' => $previous,
-                    'to_status' => $status,
-                    'to_assignee_id' => $status === IssueStatus::Assigned ? $staff : null,
-                    'created_at' => $submitted->copy()->addMinutes(30 * $step),
+            $category = Category::where('name', 'Electrical')->firstOrFail();
+            $team = Department::firstOrCreate(['name' => 'Electrical Services'])->refresh();
+            foreach ($emails as $role => $email) {
+                $users[$role] = User::create([
+                    'name' => 'Demo '.ucfirst($role),
+                    'email' => $email,
+                    'role' => $role,
+                    'status' => 'active',
+                    'password' => Str::random(48),
+                    'department_id' => $role === 'staff' ? $team->id : null,
                 ]);
-                $previous = $status;
             }
 
-            AuditLog::factory()->create([
-                'auditable_id' => $issue,
-                'actor_id' => $admin,
-                'event' => 'issue.assigned',
-                'new_values' => ['assigned_to' => $staff->id],
-                'created_at' => $submitted->copy()->addHour(),
-            ]);
-            $student->notifications()->create([
-                'id' => (string) Str::uuid(),
-                'type' => 'issue.resolved',
-                'data' => ['issue_id' => $issue->id],
-            ]);
+            $actors = ['student', 'admin', 'admin', 'staff', 'staff', 'admin'];
+            $states = array_column(IssueStatus::cases(), 'value');
+            foreach ($states as $index => $state) {
+                $assigned = $index >= 2;
+                $issue = Issue::create([
+                    'reporter_id' => $users['student']->id,
+                    'title' => 'Sample cooling request '.($index + 1),
+                    'description' => 'Air conditioner blows warm air.',
+                    'category_id' => $category->id,
+                    'priority' => ['low', 'medium', 'high'][$index % 3],
+                    'location_building' => 'Block A',
+                    'location_floor' => '3',
+                    'location_room' => (string) (301 + $index),
+                    'status' => $state,
+                    'target_hours' => $assigned ? $team->slas_hours : null,
+                    'department_id' => $assigned ? $team->id : null,
+                    'assigned_to' => $assigned ? $users['staff']->id : null,
+                    'resolved_at' => $index >= 4 ? now() : null,
+                ]);
+                for ($step = 0; $step <= $index; $step++) {
+                    $issue->history()->create([
+                        'changed_by' => $users[$actors[$step]]->id,
+                        'old_status' => $states[$step - 1] ?? null,
+                        'new_status' => $states[$step],
+                    ]);
+                }
+                if ($state === IssueStatus::InProgress->value) {
+                    $root = $issue->comments()->create([
+                        'body' => 'When can the team visit?', 'user_id' => $users['student']->id,
+                    ]);
+                    $root->replies()->create([
+                        'issue_id' => $issue->id, 'body' => 'This afternoon.', 'user_id' => $users['staff']->id,
+                    ]);
+                    $issue->comments()->create([
+                        'body' => 'Bring a spare filter.', 'user_id' => $users['staff']->id, 'is_internal' => true,
+                    ]);
+                    $issue->followers()->attach($users['student']->id);
+                }
+                if ($state === IssueStatus::Closed->value) {
+                    $issue->feedback()->create(['rating' => 5, 'user_id' => $users['student']->id]);
+                }
+            }
         });
     }
 }

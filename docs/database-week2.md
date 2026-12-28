@@ -1,41 +1,62 @@
-# CampusCare Week 2 database
+# Week 2 database implementation
 
-The five migrations create 12 application tables. Ten have application models and factories. Laravel supplies the database notification model, and the `issue_follows` pivot connects `User::followedIssues()` and `Issue::followers()`. Its composite primary key prevents duplicate follows.
+This branch implements the [Week 1 design in PR #7](https://github.com/zubaria154/Campuscare/pull/7). The reference is Tang’s [CampusCare backend at d8dae5e](https://github.com/westhappy/CampusCare/tree/d8dae5eb9b30ab7c7db62ec1d7c511394bf3a8a3) on `feature/redline-ui`. The first four [migration files](https://github.com/westhappy/CampusCare/tree/d8dae5eb9b30ab7c7db62ec1d7c511394bf3a8a3/database/migrations) are unchanged, including their timestamps. The models and sample records follow Tang’s relationships and workflow. This branch also includes ten factories, integration tests and a separate reversible MySQL FULLTEXT index.
 
-## 1. Run the tests
+**Use a fresh database for this replacement of the unmerged draft.** Existing databases built with the earlier `2026_12_28` migrations need a separate conversion if their data must be kept. Keep the old database intact. The upgrade check below starts with Tang’s first two migrations. It does not convert the old group draft.
 
-Install the locked dependencies with Composer, using the PHP version in the [backend setup](architecture.md) or another compatible PHP installation with PDO SQLite.
+## Changes from the previous draft
+
+| Area | Aligned implementation |
+| --- | --- |
+| Reports | Use `location_building`, `location_floor` and `location_room` directly on issues. The separate location catalogue is gone. Only issues use soft deletion. |
+| Assignments | Departments use `head_user_id` and `slas_hours`. A report retains its `target_hours` snapshot. The separate `settings` table holds values such as `campus.default_sla`. |
+| Accounts | Add Sanctum, preserve the group’s PHP 8.2 compatibility and keep role, account status and issue status as strings for Tang’s comparisons. Protect `session_version` from mass assignment and serialization. |
+| Activity | Record `old_status`, `new_status` and `changed_by` in history. Use `action` and JSON `details` for audit events. Parent deletion clears a reply’s parent ID. Private file paths are unique and hidden when serializing attachments. |
+| Following and feedback | Replace `issue_follows` with `bookmarks`. The database allows one rating of 1–5 per issue and user pair. Tang’s API separately limits eligibility to the reporter after resolution. |
+| Relationships | Use `reports()`, `assignments()`, `head()`, `members()`, `actor()` and the other reference relationships. Eloquent user deletion clears polymorphic notifications and tokens. Bulk SQL deletion bypasses these model events. |
+| Search | Keep `issues_title_description_fulltext` for MySQL. Tang’s existing escaped `LIKE` searches are unchanged. The verifier exercises `MATCH … AGAINST` directly. |
+
+The 12 application tables have 100 columns and 18 foreign keys. Sanctum adds `personal_access_tokens` with 10 columns. Laravel maintains its own `migrations` ledger. The [group API contract](api-contract.md) still needs team review for registration approval, location fields and the six statuses. This change leaves frontend and endpoint code untouched.
+
+## Run the standard tests
+
+Use PHP with PDO SQLite and the locked Composer dependencies. The default test bootstrap selects in-memory SQLite.
 
 ```sh
 composer install
 php artisan test
 ```
 
-The test bootstrap selects in-memory SQLite. The feature tests cover the issue timeline, relationships, feedback constraints, account defaults, duplicate follows, permanent and soft deletion, and repeat seeding. The MySQL full-text index requires a separate MySQL check.
+The migrations create seven categories. In a fresh local or testing database, `php artisan db:seed` adds three example accounts with random passwords, one department, six issues, 21 history entries, three comments, a bookmark and a rating. The total is 43 rows including categories. If any demo email already exists, the seeder leaves existing data alone.
 
-## 2. Check MySQL 8.4 locally
+## Run the live MySQL 8.4 checks
 
-Create the local `.env` using the [backend setup](architecture.md). From the repository root, use a new Compose project so that these checks have their own database volume. Verify that the local environment points at the project’s `db` service and has no external `DB_URL`.
+Run the following from the repository root with Docker, OpenSSL, PHP with PDO MySQL and the dependencies above. The subshell uses a new temporary container with a local port, random credentials and no shared data volume. It removes that container on exit. Use an uncached configuration.
 
 ```sh
-project="campuscare-week2-$(date +%s)"
-docker compose -p "$project" up --build -d --wait db redis api
-docker compose -p "$project" exec -T api php artisan migrate --seed
-docker compose -p "$project" exec -T api php artisan db:seed
-docker compose -p "$project" exec -T api php artisan migrate:status
-docker compose -p "$project" exec -T api php artisan db:table issues
-docker compose -p "$project" exec -T api php artisan test
-docker compose -p "$project" down
+(
+  set -eu
+  unset DB_URL DB_SOCKET
+  export APP_ENV=testing DB_CONNECTION=mysql DB_HOST=127.0.0.1
+  export DB_DATABASE=campuscare_w2_test DB_USERNAME=campuscare_w2
+  export DB_PASSWORD="$(openssl rand -hex 24)"
+  export MYSQL_DATABASE="$DB_DATABASE" MYSQL_USER="$DB_USERNAME" MYSQL_PASSWORD="$DB_PASSWORD"
+  export MYSQL_ROOT_PASSWORD="$(openssl rand -hex 24)"
+  db=$(docker run --rm -d -p 127.0.0.1::3306 -e MYSQL_DATABASE -e MYSQL_USER \
+    -e MYSQL_PASSWORD -e MYSQL_ROOT_PASSWORD mysql:8.4)
+  trap 'docker stop "$db" >/dev/null' EXIT
+  export DB_PORT=$(docker port "$db" 3306/tcp | cut -d: -f2)
+  for attempt in $(seq 1 60)
+  do
+    if docker exec "$db" mysqladmin ping -h 127.0.0.1 --silent >/dev/null 2>&1
+    then
+      break
+    fi
+    sleep 2
+  done
+  docker exec "$db" mysqladmin ping -h 127.0.0.1 --silent
+  php scripts/verify-mysql84.php
+)
 ```
 
-Expect all five migrations to run and a full-text index on `issues.title` and `issues.description`. The final command stops the project and retains the local volume.
-
-## 3. Inspect the demo
-
-The seeder runs only in local and testing environments. It creates a student, staff member and administrator with random passwords, one resolved Wi-Fi report, five history entries and linked examples in every table. The sample attachment contains metadata only. The seeder skips the demo if any demo email already exists, including on a soft-deleted account.
-
-Use Eloquent instance deletion for users. A successful permanent deletion removes their polymorphic notifications. Bulk deletes bypass model events. Audit records retain the target type and ID even after the target is removed.
-
-## 4. Confirm the open design choices
-
-[PR #7](https://github.com/zubaria154/Campuscare/pull/7) is the design reference. Pending team review, this implementation uses six issue statuses, a required `location_id` with optional `room_or_area`, nullable user department membership and no extra settings table. The [API contract](api-contract.md) still describes three statuses and a single location string. Confirm the mapping before integrating the endpoints. The registration policy remains a separate decision.
+The [verifier](../scripts/verify-mysql84.php) requires an empty `campuscare_w2_test` schema and a dedicated non-root account. It checks assignment backfill and session defaults, installs all five migrations from scratch, verifies InnoDB tables, delete rules and 15 indexes, seeds twice, exercises full-text search and rolls back. It then runs PHPUnit on the same MySQL server without the SQLite bootstrap, checks the migration ledger and returns the test schema to its empty state on success.
