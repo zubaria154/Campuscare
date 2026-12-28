@@ -1,0 +1,165 @@
+name: Week 2 database verification on MySQL 8.4
+on:
+  push:
+    branches: [test/mysql84-week2-d8a9a5e]
+    paths: [.github/workflows/week2-mysql84.yml]
+permissions:
+  contents: read
+jobs:
+  database:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      COMPOSE_PROJECT_NAME: week2-${{ github.run_id }}-${{ github.run_attempt }}
+    steps:
+      - name: Check out the exact Week 2 application commit
+        uses: actions/checkout@v4
+        with:
+          ref: d8a9a5e2eb0f57fa25bdf0a794326b64166bfb4c
+          persist-credentials: false
+      - name: Start disposable MySQL 8.4 and PHP 8.3 containers
+        run: |
+          set -eu
+          test "$(git rev-parse HEAD)" = d8a9a5e2eb0f57fa25bdf0a794326b64166bfb4c
+          test ! -e .env
+          umask 077
+          sed -e 's/^APP_ENV=.*/APP_ENV=testing/' \
+              -e "s|^APP_KEY=.*|APP_KEY=base64:$(openssl rand -base64 32)|" \
+              -e "s|^DB_PASSWORD=.*|DB_PASSWORD=$(openssl rand -hex 24)|" \
+              -e "s|^MYSQL_ROOT_PASSWORD=.*|MYSQL_ROOT_PASSWORD=$(openssl rand -hex 24)|" .env.example > .env
+          docker compose up -d --build --wait db redis api
+      - name: Verify live server and an empty schema before migrations
+        run: |
+          docker compose exec -T api php <<'PHP' | tee -a "$GITHUB_STEP_SUMMARY"
+          <?php
+          require 'vendor/autoload.php';
+          $app = require 'bootstrap/app.php';
+          $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
+          $db = $app->make('db')->connection();
+          $pdo = $db->getPdo();
+          [$v, $schema, $fk] = $pdo->query('SELECT VERSION(), DATABASE(), @@foreign_key_checks')->fetch(PDO::FETCH_NUM);
+          if (!$app->environment('testing') || $db->getDriverName() !== 'mysql'
+              || $db->getConfig('host') !== 'db' || $db->getConfig('username') !== 'campuscare'
+              || $schema !== 'campuscare' || !str_starts_with($v, '8.4.') || (int) $fk !== 1
+              || $pdo->query('SHOW TABLES')->fetch() !== false) {
+              throw new RuntimeException('Expected a clean, isolated MySQL 8.4 database.');
+          }
+          echo "## CampusCare Week 2 · d8a9a5e\n\n";
+          echo "- MySQL $v / PHP ".PHP_VERSION." / Laravel ".$app->version()."\n";
+          echo "- Empty MySQL database confirmed with foreign key enforcement enabled.\n";
+          PHP
+        shell: bash
+      - name: Run all five migrations and seed twice
+        run: |
+          docker compose exec -T api php artisan migrate --seed --no-interaction
+          docker compose exec -T api php artisan db:seed --no-interaction
+          docker compose exec -T api php artisan migrate:status
+      - name: Check schema, deletion rules, indexes, repeat seeding and live full-text search
+        shell: bash
+        run: |
+          docker compose exec -T api php <<'PHP' | tee -a "$GITHUB_STEP_SUMMARY"
+          <?php
+          require 'vendor/autoload.php';
+          $app = require 'bootstrap/app.php';
+          $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
+          $pdo = $app->make('db')->connection()->getPdo();
+          function check(bool $ok, string $label): void {
+              if (!$ok) throw new RuntimeException($label);
+              echo "- $label\n";
+          }
+          $number = fn ($sql) => (int) $pdo->query($sql)->fetchColumn();
+          $scope = "table_schema=DATABASE() AND table_name <> 'migrations'";
+          check($number('SELECT COUNT(*) FROM migrations') === 5, 'Five migrations applied.');
+          check($number("SELECT COUNT(*) FROM information_schema.tables WHERE $scope AND engine='InnoDB'") === 12
+              && $number("SELECT COUNT(*) FROM information_schema.columns WHERE $scope") === 106,
+              '12 InnoDB application tables and 106 columns.');
+          $keys = $pdo->query("SELECT CONCAT(k.table_name, '.', k.column_name), CONCAT(k.referenced_table_name, ' ', r.delete_rule)
+              FROM information_schema.key_column_usage k JOIN information_schema.referential_constraints r
+              ON k.constraint_schema = r.constraint_schema AND k.table_name = r.table_name AND k.constraint_name = r.constraint_name
+              WHERE k.table_schema=DATABASE() AND k.referenced_table_name IS NOT NULL")->fetchAll(PDO::FETCH_KEY_PAIR);
+          $expected = [
+              'users.department_id'=>'departments SET NULL', 'departments.lead_id'=>'users SET NULL',
+              'issues.reporter_id'=>'users RESTRICT', 'issues.assigned_to'=>'users SET NULL',
+              'issues.category_id'=>'categories RESTRICT', 'issues.location_id'=>'locations RESTRICT',
+              'issues.department_id'=>'departments SET NULL', 'attachments.issue_id'=>'issues CASCADE',
+              'attachments.uploaded_by'=>'users SET NULL', 'comments.issue_id'=>'issues CASCADE',
+              'comments.user_id'=>'users RESTRICT', 'comments.parent_id'=>'comments CASCADE',
+              'comments.moderated_by'=>'users SET NULL', 'issue_history.issue_id'=>'issues CASCADE',
+              'issue_history.changed_by'=>'users SET NULL', 'issue_history.from_assignee_id'=>'users SET NULL',
+              'issue_history.to_assignee_id'=>'users SET NULL', 'issue_follows.user_id'=>'users CASCADE',
+              'issue_follows.issue_id'=>'issues CASCADE', 'feedback.issue_id'=>'issues CASCADE',
+              'audit_logs.actor_id'=>'users SET NULL',
+          ];
+          check($keys == $expected, 'All 21 foreign keys match the intended parent tables and delete rules.');
+          $indexes = $pdo->query("SELECT CONCAT(table_name, '.', GROUP_CONCAT(column_name ORDER BY seq_in_index)), index_type
+              FROM information_schema.statistics WHERE table_schema=DATABASE()
+              GROUP BY table_name, index_name, index_type")->fetchAll(PDO::FETCH_KEY_PAIR);
+          $wanted = [
+              'locations.building,floor', 'users.role,status', 'issues.reporter_id,created_at',
+              'issues.assigned_to,status', 'issues.department_id,status', 'issues.status,created_at',
+              'issues.category_id,created_at', 'issues.location_id,created_at', 'issues.status,resolved_at',
+              'comments.issue_id,created_at', 'comments.moderation_status,created_at', 'issue_history.issue_id,created_at',
+              'notifications.notifiable_type,notifiable_id,read_at', 'audit_logs.auditable_type,auditable_id',
+              'audit_logs.event,created_at', 'audit_logs.created_at',
+          ];
+          foreach ($wanted as $index) {
+              if (($indexes[$index] ?? '') !== 'BTREE') throw new RuntimeException("Missing index $index");
+          }
+          check(($indexes['issues.title,description'] ?? '') === 'FULLTEXT'
+              && $number("SELECT COUNT(*) FROM information_schema.statistics WHERE table_schema=DATABASE()
+                  AND table_name='locations' AND index_name='locations_building_floor_unique' AND non_unique=0") === 2,
+              '17 planned indexes verified, including unique building and floor, plus FULLTEXT.');
+          $rows = ['users'=>3, 'departments'=>1, 'locations'=>1, 'categories'=>1, 'issues'=>1, 'comments'=>1,
+              'issue_history'=>5, 'attachments'=>1, 'issue_follows'=>1, 'feedback'=>1, 'audit_logs'=>1, 'notifications'=>1];
+          foreach ($rows as $table => $count) {
+              if ($number("SELECT COUNT(*) FROM $table") !== $count) throw new RuntimeException("Unexpected row count in $table");
+          }
+          check(array_sum($rows) === 18, 'Two seed runs produced exactly 18 rows across all 12 tables.');
+          check($number("SELECT COUNT(*) FROM issues WHERE MATCH(title, description) AGAINST('+network' IN BOOLEAN MODE)") === 1
+              && $number("SELECT COUNT(*) FROM issues WHERE MATCH(title, description) AGAINST('+unrelatedplaceholder' IN BOOLEAN MODE)") === 0,
+              'Live FULLTEXT query found the network issue and excluded the unrelated term.');
+          PHP
+      - name: Roll back the populated schema and verify all application tables are gone
+        run: |
+          docker compose exec -T api php artisan migrate:rollback --no-interaction
+          docker compose exec -T api php <<'PHP'
+          <?php
+          require 'vendor/autoload.php';
+          $app = require 'bootstrap/app.php';
+          $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
+          $pdo = $app->make('db')->connection()->getPdo();
+          if ($pdo->query('SHOW TABLES')->fetchAll(PDO::FETCH_COLUMN) !== ['migrations']
+              || (int) $pdo->query('SELECT COUNT(*) FROM migrations')->fetchColumn() !== 0) {
+              throw new RuntimeException('Incomplete rollback');
+          }
+          PHP
+          echo '- All five migrations rolled back with no application tables left.' >> "$GITHUB_STEP_SUMMARY"
+      - name: Rebuild and run all original PHPUnit tests using MySQL instead of the SQLite bootstrap
+        shell: bash
+        run: |
+          docker compose exec -T api sh -c 'cat > /tmp/mysql-only.php' <<'PHP'
+          <?php
+          require_once getcwd().'/vendor/autoload.php';
+          use Illuminate\Database\Connection;
+          use Illuminate\Database\MySqlConnection;
+          Connection::resolverFor('sqlite', static function () {
+              throw new RuntimeException('SQLite is disabled for this check.');
+          });
+          Connection::resolverFor('mysql', static function ($pdo, $database, $prefix, $config) {
+              if (getenv('APP_ENV') !== 'testing' || $database !== 'campuscare' || $config['host'] !== 'db'
+                  || $config['username'] !== 'campuscare' || !empty($config['url'])) {
+                  throw new RuntimeException('Unexpected test connection');
+              }
+              $pdo = $pdo instanceof Closure ? $pdo() : $pdo;
+              [$version, $name] = $pdo->query('SELECT VERSION(), DATABASE()')->fetch(PDO::FETCH_NUM);
+              if (!str_starts_with($version, '8.4.') || $name !== $database) throw new RuntimeException('Wrong database');
+              return new MySqlConnection($pdo, $database, $prefix, $config);
+          });
+          PHP
+          docker compose exec -T api php vendor/bin/phpunit --no-configuration --bootstrap /tmp/mysql-only.php \
+            --do-not-cache-result --testdox --colors=never tests | tee "$RUNNER_TEMP/phpunit.log"
+          grep -E '^OK \(13 tests, [0-9]+ assertions\)' "$RUNNER_TEMP/phpunit.log" >> "$GITHUB_STEP_SUMMARY"
+      - name: Remove disposable containers and job-specific database volume
+        if: always()
+        run: |
+          if [ -f .env ]; then docker compose down --volumes; fi
