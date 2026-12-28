@@ -1,0 +1,45 @@
+name: Week 2 aligned database on MySQL 8.4
+on:
+  push:
+    branches: ['test/mysql84-week2-cb9966e']
+    paths: ['.github/workflows/week2-mysql84.yml']
+permissions:
+  contents: read
+jobs:
+  database:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: cb9966e88bb7256ff60c9d6225387ecefcc651ec
+          persist-credentials: false
+      - name: Build the group API from the exact PR 8 revision
+        run: |
+          set -eu
+          test "$(git rev-parse HEAD)" = "cb9966e88bb7256ff60c9d6225387ecefcc651ec"
+          test ! -e .env
+          docker build --target api -t campuscare-w2-api .
+      - name: Verify migrations, seed idempotence, indexes, rollback and PHPUnit on MySQL 8.4
+        shell: bash
+        run: |
+          set -euo pipefail
+          export DB_DATABASE=campuscare_w2_test DB_USERNAME=campuscare_w2
+          export DB_PASSWORD="$(openssl rand -hex 24)"
+          export APP_KEY="base64:$(openssl rand -base64 32)"
+          export MYSQL_DATABASE="$DB_DATABASE" MYSQL_USER="$DB_USERNAME" MYSQL_PASSWORD="$DB_PASSWORD"
+          export MYSQL_ROOT_PASSWORD="$(openssl rand -hex 32)"
+          docker network create --internal campuscare-w2
+          trap 'docker rm -f db >/dev/null; docker network rm campuscare-w2 >/dev/null' EXIT
+          docker run --name db -d --network campuscare-w2 \
+            -e MYSQL_DATABASE -e MYSQL_USER -e MYSQL_PASSWORD -e MYSQL_ROOT_PASSWORD mysql:8.4
+          for i in {1..60}; do
+            if docker exec db mysqladmin ping -h 127.0.0.1 --silent >/dev/null 2>&1; then break; fi
+            sleep 2
+          done
+          docker exec db mysqladmin ping -h 127.0.0.1 --silent
+          echo "## Week 2 · PR #8 · cb9966e" >> "$GITHUB_STEP_SUMMARY"
+          docker run --rm --network campuscare-w2 \
+            -e APP_ENV=testing -e APP_KEY -e SESSION_DRIVER=array -e CACHE_STORE=array -e QUEUE_CONNECTION=sync \
+            -e DB_CONNECTION=mysql -e DB_HOST=db -e DB_DATABASE -e DB_USERNAME -e DB_PASSWORD \
+            campuscare-w2-api php scripts/verify-mysql84.php | tee -a "$GITHUB_STEP_SUMMARY"
