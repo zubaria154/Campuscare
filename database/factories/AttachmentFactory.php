@@ -12,11 +12,11 @@ class AttachmentFactory extends Factory
     {
         return [
             'issue_id' => Issue::factory(),
-            'disk' => 'local',
-            'path' => 'fixtures/'.Str::uuid().'.png',
-            'original_name' => 'connection-error.png',
-            'mime_type' => 'image/png',
-            'size_bytes' => 2048,
+            'uploaded_by' => fn (array $attributes) => Issue::findOrFail($attributes['issue_id'])->reporter_id,
+            'filepath' => 'reports/'.Str::uuid().'.png',
+            'filename' => fn (array $attributes) => basename($attributes['filepath']),
+            'file_type' => 'image/png',
+            'file_size' => 2048,
         ];
     }
 }

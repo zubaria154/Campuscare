@@ -12,7 +12,8 @@ class IssueHistoryFactory extends Factory
     {
         return [
             'issue_id' => Issue::factory(),
-            'to_status' => IssueStatus::Submitted,
+            'changed_by' => fn (array $attributes) => Issue::findOrFail($attributes['issue_id'])->reporter_id,
+            'new_status' => IssueStatus::Submitted->value,
         ];
     }
 }

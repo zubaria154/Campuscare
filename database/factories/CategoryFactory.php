@@ -12,7 +12,7 @@ class CategoryFactory extends Factory
     {
         return [
             'name' => 'Category '.Str::random(10),
-            'default_priority' => Priority::Medium,
+            'default_priority' => Priority::Medium->value,
             'is_active' => true,
         ];
     }

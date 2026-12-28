@@ -18,18 +18,18 @@ class UserFactory extends Factory
             'email' => "user-{$suffix}@campuscare.test",
             'email_verified_at' => now(),
             'password' => Str::password(32),
-            'role' => UserRole::Student,
-            'status' => UserStatus::Active,
+            'role' => UserRole::Student->value,
+            'status' => UserStatus::Active->value,
         ];
     }
 
     public function staff(): static
     {
-        return $this->state(['role' => UserRole::Staff]);
+        return $this->state(['role' => UserRole::Staff->value]);
     }
 
     public function admin(): static
     {
-        return $this->state(['role' => UserRole::Admin]);
+        return $this->state(['role' => UserRole::Admin->value]);
     }
 }

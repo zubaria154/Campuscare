@@ -11,6 +11,7 @@ class FeedbackFactory extends Factory
     {
         return [
             'issue_id' => Issue::factory()->resolved(),
+            'user_id' => fn (array $attributes) => Issue::findOrFail($attributes['issue_id'])->reporter_id,
             'rating' => 5,
             'comment' => 'The connection is stable again.',
         ];

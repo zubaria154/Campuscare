@@ -11,8 +11,7 @@ class DepartmentFactory extends Factory
     {
         return [
             'name' => 'Service team '.Str::random(10),
-            'is_service_team' => true,
-            'resolution_sla_hours' => 24,
+            'slas_hours' => 48,
         ];
     }
 }
