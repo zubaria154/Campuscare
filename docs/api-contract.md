@@ -1,85 +1,74 @@
-# CampusCare API Contract (`/api/v1/`)
+# CampusCare API contract
 
-- **Base URL (local):** `http://localhost:8000/api/v1`
-- **Auth:** Bearer token (Laravel Sanctum)
-- **Format:** JSON (`Accept: application/json`, `Content-Type: application/json`)
-- **Roles:** `student`, `staff`, `admin`
+Use `/api/v1` (Docker: `http://localhost:8080/api/v1`). Send `Accept: application/json` and, for protected routes, `Authorization: Bearer <token>`. Use JSON unless uploading a photo. Paths below are relative to the API root.
 
----
+This describes the integration target. Check which PRs are included in your checkout before testing. PRs #8 and #11 provide accounts and basic reports, #12 adds transitions, comments and history, and #13 extends search and analytics. The [OpenAPI 3.0 specification](../campuscare-week1/docs/openapi.yaml) defines request and response fields.
 
-## 1. Authentication
+## Accounts and access
 
-### `POST /auth/register`
-Creates a new student account.
-- **Request:** `{ "name": "string", "email": "string", "password": "string", "password_confirmation": "string" }`
-- **Response (`201`):** `{ "user": { "id": 1, "name": "...", "email": "...", "role": "student" }, "token": "..." }`
+| Method and path | Request and access | Success |
+| --- | --- | --- |
+| GET /health | Public | 200, `{"status":"ok"}` |
+| GET /departments | Public | 200, array of IDs and names |
+| POST /auth/register | Public. Send name, email, password (8 characters minimum, 72 bytes maximum), password_confirmation and optional department_id. The server assigns the student role. | 201, pending user and 30-minute profile token |
+| PATCH /users/{user}/approve | Active admin, pending student only | 200, active user. Registration tokens are revoked. |
+| POST /auth/login | Email, password and optional boolean remember. Requires an active account. | 200, user, token and expires_at. Lifetime is two hours or 30 days with remember enabled. |
+| GET /auth/me | Current token | 200, user object |
+| POST /auth/logout | Current token | 200, current token revoked |
+| GET /categories | Active portal account | 200, active categories with default_priority |
 
-### `POST /auth/login`
-- **Request:** `{ "email": "string", "password": "string" }`
-- **Response (`200`):** `{ "user": { ... }, "token": "..." }`
+A pending token only permits profile lookup and logout. Sign in again after approval. All issue, attachment, comment and dashboard operations require an active portal token.
 
-### `POST /auth/logout` *(Auth required)*
-- **Response (`200`):** `{ "message": "Logged out" }`
+## Reports
 
-### `GET /auth/me` *(Auth required)*
-- **Response (`200`):** `{ "id": 1, "name": "...", "email": "...", "role": "student" }`
+Students see their own reports, staff see issues assigned to them and admins see all issues. These limits also apply to history, comments and downloads.
 
----
+- **GET /issues** returns a page with `data`, `links` and `meta`. Filter by `status`, `priority` and `category_id`. Week 4 adds `q`, `date` (YYYY-MM-DD), `building`, `location`, `following=1`, `unassigned=1`, `sort` (newest, oldest or priority) and `per_page` (1–100, default 20). Use `page` from 1. Legacy `search` and `category` must agree with `q` and `category_id` when both are sent.
+- **POST /issues** is student-only. Returns 201 and the new issue with status `submitted`. The server sets the reporter and records the first history entry. Priority defaults to the category setting.
+- **GET /issues/{issue}** returns the issue with attachments and, from Week 3, history.
+- **PATCH or PUT /issues/{issue}** edits at least one report field below. Admins may edit. Reporters may edit their own unassigned reports in `submitted` or `acknowledged`. Use the separate status endpoint for assignment and transitions.
+- **DELETE /issues/{issue}** is admin-only, even before assignment. Success returns 204 without a body, sets deleted_at and records `issue.deleted` with the actor and issue ID. Later reads return 404. Student and staff deletion requests return 403.
 
-## 2. Issues (CRUD & Queue)
+Example creation body:
 
-### `GET /issues` *(Auth required)*
-- **Query params:** `?status=open|in_progress|resolved&category=id&priority=low|medium|high&search=...&page=1`
-- **Behavior:** Students see their own issues; Staff & Admin see assigned/all issues.
-- **Response (`200`):** Paginated list of issues.
+```json
+{
+  "title": "Projector failure",
+  "description": "The projector does not power on.",
+  "category_id": 1,
+  "priority": "medium",
+  "location_building": "Library",
+  "location_floor": "Ground",
+  "location_room": "Study area"
+}
+```
 
-### `POST /issues` *(Auth required — `student`, `admin`)*
-- **Request:** `multipart/form-data` or JSON:
-  `{ "title": "string", "description": "string", "category_id": 1, "location": "string", "priority": "low|medium|high", "attachments": [file] }`
-- **Response (`201`):** Created issue object with `status: "open"`.
+Use an active category. Priorities are `low`, `medium` and `high`. Send all three location fields on creation. The compatibility parser also accepts a comma-separated building, floor and room. On creation only, send one optional `photo` via multipart/form-data (JPEG or PNG, up to 750 KiB and 8192 pixels on either axis). The response contains `attachments` with IDs and signed URLs. Use **GET /attachments/{attachment}** via the returned relative URL unchanged, including its query string and your bearer header. Links expire after ten minutes.
 
-### `GET /issues/{id}` *(Auth required)*
-- **Response (`200`):** Full issue details, attachments, assignee, and status history.
+## Workflow and history (Week 3)
 
-### `PATCH /issues/{id}` *(Auth required — `staff`, `admin`, or owner before assignment)*
-- **Request:** `{ "status": "in_progress|resolved", "priority": "high", "assigned_to": 2 }`
-- **Response (`200`):** Updated issue object.
+**PATCH /issues/{issue}/status** advances one step. Send the target `status` and an optional `note` (up to 1,000 characters). Only the assignment step accepts and requires both `department_id` and `assigned_to`. Example: `{"status":"assigned","department_id":2,"assigned_to":7}`.
 
-### `DELETE /issues/{id}` *(Auth required — `admin` or owner if still `open`)*
-- **Response (`204`):** No content.
+| From | To | Permitted actor |
+| --- | --- | --- |
+| submitted | acknowledged | Admin |
+| acknowledged | assigned | Admin selecting active staff in the chosen department |
+| assigned | in_progress | Admin or assigned staff in that department |
+| in_progress | resolved | Admin or assigned staff in that department |
+| resolved | closed | Admin |
 
----
+A successful change returns 200 with history. An authorised but out-of-order step returns 409. **GET /issues/{issue}/history** returns chronological entries in `data`. Students cannot see notes or actor IDs in history. The old list filter `status=open` maps only to `submitted`. Never send `open` as a transition or expect it as a stored status.
 
-## 3. Comments & History
+## Comments (Week 3)
 
-### `GET /issues/{id}/comments` *(Auth required)*
-- **Response (`200`):** List of comments ordered chronologically.
+**GET /issues/{issue}/comments** returns visible comments oldest first, 20 per page. **POST /issues/{issue}/comments** takes `body` (1–3,000 characters), optional `parent_id` and optional `is_internal` (default false). Returns 201 with the new comment. Replies must match the parent issue and visibility. Only assigned staff and admins can read or add internal notes.
 
-### `POST /issues/{id}/comments` *(Auth required)*
-- **Request:** `{ "body": "string" }`
-- **Response (`201`):** Created comment object.
+## Analytics (Week 4)
 
-### `GET /issues/{id}/history` *(Auth required)*
-- **Response (`200`):** Audit trail of status/assignee changes.
+- **GET /dashboard** serves admins and staff. Staff results are limited to assigned work. Use `statuses` for the six individual counts.
+- **GET /analytics/summary** and **GET /analytics/by-category** are admin-only. The summary counts unresolved work as `open`, including `in_progress`. Its `resolved` total includes closed issues. Do not add these overlapping fields together. Category rows contain `category` and `count`.
+- All three accept `days` (0, 7, 30 or 90), `department_id` and `building`. Averages and SLA percentages can be null if no work qualifies.
 
----
+## Errors
 
-## 4. Admin Dashboard & Analytics
-
-### `GET /analytics/summary` *(Auth required — `admin`)*
-- **Response (`200`):**
-  `{ "total_issues": 42, "open": 10, "in_progress": 12, "resolved": 20, "avg_resolution_hours": 18.5 }`
-
-### `GET /analytics/by-category` *(Auth required — `admin`)*
-- **Response (`200`):** `[ { "category": "IT", "count": 15 }, { "category": "Facilities", "count": 18 } ]`
-
-### `GET /categories` *(Public or Auth)*
-- **Response (`200`):** List of available issue categories.
-
----
-
-## 5. Standard Error Responses
-- `401 Unauthorized`: Missing or invalid token
-- `403 Forbidden`: Insufficient role permissions
-- `404 Not Found`: Resource does not exist
-- `422 Unprocessable Entity`: `{ "message": "Validation failed", "errors": { "field": ["..."] } }`
+Use 401 for missing or invalid credentials, 403 for denied access or invalid signatures, 404 for missing resources, 409 for conflicting state, 422 for validation errors and 429 for throttling. Validation responses may include an `errors` object keyed by field. Registration and login share a limit of 10 attempts per minute per IP. The portal limit is 60 requests per minute per user or IP.
