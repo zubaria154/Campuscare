@@ -1,0 +1,49 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/inter';
+
+/* Colours are taken from the wireframes in docs/. */
+@theme {
+  --font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
+  --color-ink: #1a202c;
+  --color-action: #2d3648;
+  --color-muted: #4a5468;
+  --color-line: #cbd2e0;
+  --color-edge: #e2e7f0;
+  --color-tint: #edf0f7;
+  --color-page: #f7f9fc;
+  --color-danger: #b42318;
+  --color-danger-tint: #fef3f2;
+}
+
+@layer base {
+  body {
+    @apply bg-page font-sans text-ink antialiased;
+    accent-color: var(--color-action);
+  }
+  h1,
+  h2 {
+    text-wrap: balance;
+  }
+  :focus-visible {
+    outline: 3px solid #4c6fbf;
+    outline-offset: 2px;
+  }
+  ::selection {
+    background: var(--color-line);
+  }
+}
+
+@layer components {
+  .control {
+    @apply min-h-12 w-full rounded-md border-2 border-line bg-white px-3 py-2.5 text-base text-ink;
+  }
+  .control[aria-invalid='true'] {
+    @apply border-danger;
+  }
+  .panel {
+    @apply rounded-lg border border-edge bg-white p-4 sm:p-5;
+  }
+  .text-link {
+    @apply font-semibold text-action underline underline-offset-4 hover:text-ink;
+  }
+}
