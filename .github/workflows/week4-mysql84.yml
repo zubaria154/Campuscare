@@ -1,0 +1,50 @@
+name: Week 4 issue API on MySQL 8.4
+on:
+  push:
+    branches: ['test/mysql84-week4-8632ef9']
+    paths: ['.github/workflows/week4-mysql84.yml']
+permissions:
+  contents: read
+jobs:
+  week4:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 8632ef9b050dedfe45ad3974b9966332a22b0c2d
+          persist-credentials: false
+      - name: Build the exact Week 4 revision
+        run: |
+          set -eu
+          test "$(git rev-parse HEAD)" = "8632ef9b050dedfe45ad3974b9966332a22b0c2d"
+          test ! -e .env
+          git log -1 --format='%H %s'
+          docker build --target api -t campuscare-week4 .
+      - name: Test the schema, team dashboard, scoped search and SLA analytics on live MySQL 8.4
+        shell: bash
+        run: |
+          set -euo pipefail
+          # The existing guard requires this exact test schema name on an empty server.
+          export DB_DATABASE=campuscare_w2_test DB_USERNAME=campuscare_week4
+          export DB_PASSWORD="$(openssl rand -hex 24)"
+          export APP_KEY="base64:$(openssl rand -base64 32)"
+          export MYSQL_DATABASE="$DB_DATABASE" MYSQL_USER="$DB_USERNAME" MYSQL_PASSWORD="$DB_PASSWORD"
+          export MYSQL_ROOT_PASSWORD="$(openssl rand -hex 32)"
+          docker network create --internal campuscare-week4
+          trap 'docker rm -fv db >/dev/null; docker network rm campuscare-week4 >/dev/null' EXIT
+          docker run --name db -d --network campuscare-week4 \
+            -e MYSQL_DATABASE -e MYSQL_USER -e MYSQL_PASSWORD -e MYSQL_ROOT_PASSWORD mysql:8.4
+          for i in {1..60}; do
+            if docker exec db mysqladmin ping -h 127.0.0.1 --silent >/dev/null 2>&1; then break; fi
+            sleep 2
+          done
+          docker exec db mysqladmin ping -h 127.0.0.1 --silent
+          echo "## CampusCare Week 4 on 8632ef9" >> "$GITHUB_STEP_SUMMARY"
+          docker run --rm --network campuscare-week4 \
+            -e APP_ENV=testing -e APP_KEY -e SESSION_DRIVER=array -e CACHE_STORE=array -e QUEUE_CONNECTION=sync \
+            -e DB_CONNECTION=mysql -e DB_HOST=db -e DB_DATABASE -e DB_USERNAME -e DB_PASSWORD \
+            campuscare-week4 php scripts/verify-mysql84.php | tee mysql-result.txt
+          cat mysql-result.txt >> "$GITHUB_STEP_SUMMARY"
+          grep -Fq 'OK (48 tests, 485 assertions)' mysql-result.txt
+          grep -Fq 'PHPUnit used MySQL. The test database is empty.' mysql-result.txt
