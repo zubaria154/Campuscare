@@ -12,8 +12,10 @@ class IssueResource extends JsonResource
     {
         return $this->resource->only([
             'id', 'title', 'description', 'category_id', 'priority', 'status', 'reporter_id',
-            'assigned_to', 'location_building', 'location_floor', 'location_room', 'created_at', 'updated_at',
+            'assigned_to', 'department_id', 'target_hours', 'resolved_at',
+            'location_building', 'location_floor', 'location_room', 'created_at', 'updated_at',
         ]) + [
+            'history' => $this->whenLoaded('history', fn () => IssueHistoryResource::collection($this->history)),
             'attachments' => $this->whenLoaded('attachments', fn () => $this->attachments->map(fn ($file) => [
                 'id' => $file->id,
                 'url' => URL::temporarySignedRoute('photo', now()->addMinutes(10), ['attachment' => $file->id], false),

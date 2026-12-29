@@ -1,7 +1,9 @@
 <?php
 
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\IssueCommentController;
 use App\Http\Controllers\IssueController;
+use App\Http\Controllers\IssueWorkflowController;
 use App\Models\Category;
 use App\Models\Department;
 use Illuminate\Support\Facades\Route;
@@ -20,6 +22,12 @@ Route::prefix('v1')->middleware('throttle:portal-api')->group(function () {
             Route::patch('users/{user}/approve', [AuthController::class, 'approve'])->middleware('can:approve-students');
             Route::get('categories', fn () => Category::where('is_active', true)->get(['id', 'name', 'default_priority']));
             Route::apiResource('issues', IssueController::class);
+            Route::prefix('issues/{issue}')->whereNumber('issue')->group(function () {
+                Route::patch('status', [IssueWorkflowController::class, 'transition']);
+                Route::get('history', [IssueWorkflowController::class, 'history']);
+                Route::get('comments', [IssueCommentController::class, 'index']);
+                Route::post('comments', [IssueCommentController::class, 'store']);
+            });
             Route::get('attachments/{attachment}', [IssueController::class, 'photo'])
                 ->middleware('signed:relative')->name('photo');
         });

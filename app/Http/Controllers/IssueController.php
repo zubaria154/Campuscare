@@ -49,6 +49,7 @@ class IssueController
                 $issue->status = IssueStatus::Submitted->value;
                 $issue->priority ??= Category::findOrFail($issue->category_id)->default_priority;
                 $issue->save();
+                $issue->followers()->attach($issue->reporter_id);
                 DB::table('issue_history')->insert([
                     'issue_id' => $issue->id, 'changed_by' => $issue->reporter_id, 'new_status' => $issue->status,
                 ]);
@@ -73,7 +74,9 @@ class IssueController
     public function show(Issue $issue)
     {
         Gate::authorize('view', $issue);
-        return response()->json(new IssueResource($issue->load('attachments')));
+        return response()->json(new IssueResource($issue->load([
+            'attachments', 'history' => fn ($query) => $query->orderBy('id'),
+        ])));
     }
 
     public function update(IssueRequest $request, Issue $issue)
