@@ -3,7 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\ListIssuesRequest;
-use App\Http\Resources\IssueResource;
+use App\Http\Resources\IssueListResource;
 use App\Models\Issue;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
@@ -31,25 +31,46 @@ class ListIssuesController
                 $issues->where($field, $filters[$field]);
             }
         }
+        if (isset($filters['building'])) {
+            $issues->where('location_building', $filters['building']);
+        }
+        if (isset($filters['unassigned'])) {
+            $issues->whereNull('assigned_to')->whereNotIn('status', ['resolved', 'closed']);
+        }
+
+        $viewer = fn (Builder $followers) => $followers->whereKey($user->id);
+        $issues->with(['category:id,name', 'department:id,name'])
+            ->withExists(['followers as following' => $viewer]);
         if (isset($filters['following'])) {
-            $issues->whereHas('followers', fn (Builder $followers) => $followers->whereKey($user->id));
+            $issues->whereHas('followers', $viewer);
         }
         if (isset($filters['date'])) {
             $start = CarbonImmutable::createFromFormat('!Y-m-d', $filters['date'], 'UTC');
             $issues->where('created_at', '>=', $start)->where('created_at', '<', $start->addDay());
         }
 
+        $keyword = $filters['q'] ?? $filters['search'] ?? null;
+        // The queue shows CC-123 and the Vue client shows #123. Both refer to the same issue.
+        if ($keyword !== null && preg_match('/^(?:CC-|#)([0-9]+)$/iD', $keyword, $match)) {
+            $issues->where('issues.id', $match[1]);
+            $keyword = null;
+        }
+
         // Group every OR inside the visibility scope. Only these fixed columns enter the SQL.
         $terms = [
-            [$filters['q'] ?? $filters['search'] ?? null, ['title', 'description']],
-            [$filters['location'] ?? null, ['location_building', 'location_floor', 'location_room']],
+            'keyword' => [$keyword, ['title', 'description']],
+            'location' => [$filters['location'] ?? null, ['location_building', 'location_floor', 'location_room']],
         ];
-        foreach ($terms as [$value, $columns]) {
+        foreach ($terms as $field => [$value, $columns]) {
             if ($value === null) {
                 continue;
             }
+            $id = $field === 'keyword' && ctype_digit($value) ? $value : null;
             $pattern = '%'.strtr($value, ['!' => '!!', '%' => '!%', '_' => '!_']).'%';
-            $issues->where(function (Builder $group) use ($columns, $pattern) {
+            $issues->where(function (Builder $group) use ($columns, $pattern, $id) {
+                if ($id !== null) {
+                    $group->where('issues.id', $id);
+                }
                 foreach ($columns as $column) {
                     $group->orWhereRaw("$column LIKE ? ESCAPE '!'", [$pattern]);
                 }
@@ -65,6 +86,6 @@ class ListIssuesController
             ->paginate((int) ($filters['per_page'] ?? 20), ['*'], 'page', (int) ($filters['page'] ?? 1))
             ->appends($filters);
 
-        return IssueResource::collection($page);
+        return IssueListResource::collection($page);
     }
 }

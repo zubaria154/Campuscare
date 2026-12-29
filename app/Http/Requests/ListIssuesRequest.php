@@ -20,6 +20,8 @@ class ListIssuesRequest extends FormRequest
     {
         $rules = [
             'q' => ['sometimes', 'required', 'string', 'max:100'],
+            'building' => ['sometimes', 'required', 'string', 'max:255'],
+            'unassigned' => ['sometimes', 'required', 'integer', 'in:1'],
             'location' => ['sometimes', 'required', 'string', 'max:100'],
             'category_id' => ['bail', 'sometimes', 'required', 'integer', 'min:1', 'exists:categories,id'],
             'status' => ['sometimes', 'required', 'string', Rule::enum(IssueStatus::class)],

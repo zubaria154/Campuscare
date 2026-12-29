@@ -23,6 +23,7 @@ Route::prefix('v1')->middleware('throttle:portal-api')->group(function () {
         Route::middleware('can:portal')->group(function () {
             Route::patch('users/{user}/approve', [AuthController::class, 'approve'])->middleware('can:approve-students');
             Route::get('categories', fn () => Category::where('is_active', true)->get(['id', 'name', 'default_priority']));
+            Route::get('dashboard', [IssueAnalyticsController::class, 'dashboard']);
             Route::get('analytics/summary', [IssueAnalyticsController::class, 'summary']);
             Route::get('analytics/by-category', [IssueAnalyticsController::class, 'byCategory']);
             Route::get('issues', ListIssuesController::class)->name('issues.index');
