@@ -12,7 +12,8 @@ import { useSessionStore } from '../stores/session'
 import { buildTimeline, formatTime, issueCode, placeOf, priorityLabel } from '../utils/issues'
 
 const id = Number(useRoute().params.id)
-const session = useSessionStore()
+// Read once. The page stays on screen for a moment after signing out clears the user.
+const { role } = useSessionStore().user
 const categories = useCategoryStore()
 const issue = ref(null)
 const message = ref('')
@@ -56,10 +57,11 @@ load()
       role="status"
       class="mb-5 rounded-md border border-line bg-tint px-4 py-3 font-medium"
     >
-      Report submitted. Its reference is {{ issueCode(issue.id) }}.
+      Report submitted. Its reference is
+      <span class="whitespace-nowrap">{{ issueCode(issue.id) }}.</span>
     </p>
     <PageHeader
-      :trail="`${session.user.role} / ${issueCode(issue.id)}`"
+      :trail="`${role} / ${issueCode(issue.id)}`"
       :title="issue.title"
       :subtitle="placeOf(issue)"
     />
@@ -84,9 +86,9 @@ load()
           >
             <span :class="step.current ? 'font-semibold' : 'text-muted'">{{ step.label }}</span>
             <span class="text-right font-semibold">
+              <span v-if="step.current" class="block">Current</span>
               <time v-if="step.at" :datetime="step.at">{{ formatTime(step.at) }}</time>
-              <template v-else>{{ step.current ? '' : 'Pending' }}</template>
-              <template v-if="step.current"> {{ step.at ? '· ' : '' }}Current</template>
+              <template v-else-if="!step.current">Pending</template>
             </span>
           </li>
         </ol>

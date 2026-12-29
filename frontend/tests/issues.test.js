@@ -19,7 +19,7 @@ describe('issue helpers', () => {
   it('joins the parts of a location', () => {
     expect(
       placeOf({ location_building: 'Library', location_floor: '2', location_room: 'Study' }),
-    ).toBe('Library · 2 · Study')
+    ).toBe('Library · Floor 2 · Study')
   })
 })
 

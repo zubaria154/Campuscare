@@ -15,8 +15,16 @@ export const PRIORITIES = [
 export const statusLabel = (value) => STATUSES.find(([key]) => key === value)?.[1] ?? value
 export const priorityLabel = (value) => PRIORITIES.find(([key]) => key === value)?.[1] ?? value
 export const issueCode = (id) => `CC-${id}`
-export const placeOf = (issue) =>
-  [issue.location_building, issue.location_floor, issue.location_room].filter(Boolean).join(' · ')
+export function placeOf({
+  location_building: building,
+  location_floor: floor,
+  location_room: room,
+}) {
+  // People type "2" as well as "Ground floor".
+  return [building, /^\d+$/.test(floor) ? `Floor ${floor}` : floor, room]
+    .filter(Boolean)
+    .join(' · ')
+}
 
 const formatter = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
 export const formatTime = (value) => formatter.format(new Date(value))

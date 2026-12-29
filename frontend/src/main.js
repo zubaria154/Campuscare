@@ -16,7 +16,8 @@ connectSession({
     session.clear()
     const { fullPath, meta } = router.currentRoute.value
     if (!meta.guest && !meta.open) {
-      router.push({ name: 'sign-in', query: { redirect: fullPath, expired: 1 } })
+      // Replace the page, so Back does not return to sign-in afterwards.
+      router.replace({ name: 'sign-in', query: { redirect: fullPath, expired: 1 } })
     }
   },
 })

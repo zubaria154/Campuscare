@@ -22,7 +22,7 @@ async function submit() {
   message.value = ''
   try {
     await session.signIn(form)
-    await router.push(safeRedirect(route.query.redirect))
+    await router.replace(safeRedirect(route.query.redirect))
   } catch (error) {
     const status = error.response?.status
     if (status === 401) message.value = 'The email or password is incorrect.'
