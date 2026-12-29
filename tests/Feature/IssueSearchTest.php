@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Category;
+use App\Models\Department;
 use App\Models\Issue;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -82,12 +83,57 @@ class IssueSearchTest extends TestCase
             ->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $low->id)->assertJsonPath('links.next', null);
     }
 
+    public function test_queue_and_vue_references_respect_visibility_and_combine_with_filters(): void
+    {
+        $staff = User::factory()->staff()->create();
+        $department = Department::factory()->create();
+        $visible = Issue::factory()->create([
+            'assigned_to' => $staff->id, 'department_id' => $department->id, 'status' => 'assigned',
+        ]);
+        $visible->followers()->attach($staff->id);
+        $hidden = Issue::factory()->create();
+        $url = '/api/v1/issues?';
+
+        foreach ([$staff, $visible->reporter] as $viewer) {
+            $this->signInAs($viewer);
+            foreach (['search=CC-', 'q=%23', 'q='] as $prefix) {
+                $this->getJson($url.$prefix.$hidden->id)->assertOk()->assertJsonPath('meta.total', 0);
+                $this->getJson($url.$prefix.$visible->id)->assertOk()
+                    ->assertJsonPath('data.0.id', $visible->id)
+                    ->assertJsonPath('data.0.following', $viewer->is($staff));
+            }
+            $this->getJson($url.'search=CC-'.$visible->id.'&status=resolved')
+                ->assertOk()->assertJsonPath('meta.total', 0);
+        }
+        $this->getJson($url.'q=cc-'.$visible->id)->assertOk()
+            ->assertJsonPath('data.0.location', 'Library, Ground, Study area')
+            ->assertJsonPath('data.0.category', $visible->category->name)
+            ->assertJsonPath('data.0.department', $department->name);
+    }
+
+    public function test_unassigned_queue_uses_exact_building_and_excludes_finished_or_deleted_work(): void
+    {
+        $this->signInAs(User::factory()->admin()->create());
+        $reports = Issue::factory()->state(['location_building' => 'Block A']);
+        $waiting = $reports->create(['status' => 'acknowledged']);
+        $reports->create(['location_building' => 'Block AB']);
+        $reports->create(['status' => 'assigned', 'assigned_to' => User::factory()->staff()->create()->id]);
+        $reports->resolved()->create();
+        $reports->create(['status' => 'closed']);
+        $reports->create()->delete();
+
+        $this->getJson('/api/v1/issues?building=Block%20A&unassigned=1')->assertOk()
+            ->assertJsonPath('meta.total', 1)->assertJsonPath('data.0.id', $waiting->id)
+            ->assertJsonPath('data.0.department', null);
+    }
+
     public function test_invalid_or_conflicting_filters_are_rejected(): void
     {
         $this->signInAs(User::factory()->admin()->create());
         $invalid = [
             'q' => str_repeat('a', 101), 'location' => ['Library'], 'date' => '2026-02-30',
             'category_id' => 999999, 'priority' => 'urgent', 'status' => 'missing',
+            'building' => ['A'], 'unassigned' => 'all',
             'following' => 2, 'sort' => 'title', 'page' => 0, 'per_page' => 101,
         ];
         $this->getJson('/api/v1/issues?'.http_build_query($invalid))->assertUnprocessable()
