@@ -29,6 +29,12 @@ export const routes = [
     meta: { title: 'Reports' },
   },
   {
+    path: '/reports/new',
+    name: 'report-new',
+    component: () => import('../views/ReportFormView.vue'),
+    meta: { roles: ['student'], title: 'Report an issue' },
+  },
+  {
     path: '/reports/:id(\\d+)',
     name: 'report',
     component: () => import('../views/ReportDetailView.vue'),

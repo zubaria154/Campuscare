@@ -9,14 +9,15 @@ import StatusBadge from '../components/StatusBadge.vue'
 import { useSessionStore } from '../stores/session'
 import { issueCode, priorityLabel } from '../utils/issues'
 
-const session = useSessionStore()
+// Read once. The page stays on screen for a moment after signing out clears the user.
+const { role } = useSessionStore().user
 const route = useRoute()
 const headings = {
   student: ['Student / Reports', 'My reports', 'Track the issues you’ve reported.'],
   staff: ['Staff / Issues', 'Assigned issues', 'Repairs assigned to you.'],
   admin: ['Admin / Issues', 'All issues', 'Every report across campus.'],
 }
-const heading = headings[session.user.role]
+const heading = headings[role]
 const result = ref(null)
 const message = ref('')
 const busy = ref(false)
@@ -43,7 +44,11 @@ const detailLink = (issue) => ({ name: 'report', params: { id: issue.id } })
 </script>
 
 <template>
-  <PageHeader :trail="heading[0]" :title="heading[1]" :subtitle="heading[2]" />
+  <PageHeader :trail="heading[0]" :title="heading[1]" :subtitle="heading[2]">
+    <BaseButton v-if="role === 'student'" class="w-full sm:w-auto" :to="{ name: 'report-new' }"
+      >Report an issue</BaseButton
+    >
+  </PageHeader>
 
   <div v-if="message" class="panel" role="alert">
     <p class="font-medium text-danger">{{ message }}</p>
@@ -59,7 +64,7 @@ const detailLink = (issue) => ({ name: 'report', params: { id: issue.id } })
         >Go to the first page</RouterLink
       >
       <template v-else>{{
-        session.user.role === 'staff'
+        role === 'staff'
           ? 'Repairs appear here when an administrator assigns them to you.'
           : 'Submitted reports appear here with their latest status.'
       }}</template>
