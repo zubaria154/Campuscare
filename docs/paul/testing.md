@@ -21,7 +21,9 @@ The script starts a temporary MySQL 8.4 container on a loopback-only port. It ch
 | `vendor/bin/phpunit --do-not-cache-result` | Default backend tests using in-memory SQLite |
 | `bash scripts/test-week5.sh` | Separate MySQL 8.4 schema, PHPUnit and restore drill. Requires Docker, mysql, mysqldump, tar and gzip. See [recovery prerequisites](../database-week5.md#run-the-checks) |
 
-The [branch workflow](../../.github/workflows/paul-api-handoff.yml) runs the MySQL browser and contract checks followed by the independent database and recovery script. It runs only on pushes to this handoff branch that change more than its Markdown files. It has read-only repository access.
+The [branch workflow](../../.github/workflows/paul-api-handoff.yml) runs the MySQL browser and contract checks followed by the independent database and recovery script. It runs on pushes to `docs/paul-database-api-handoff` and `fix/paul-api-guest-json` unless only Markdown files under `docs/paul/` changed. It has read-only repository access.
+
+Before running the collection, the script sends two guest requests directly to `GET /api/v1/issues`. One sends `Accept: */*` and the other omits `Accept`. Both must return a JSON 401 with the unauthenticated message. These checks run separately from the 53 Postman requests and the three Swagger UI checks.
 
 ## 2. Inspect the Postman collection
 

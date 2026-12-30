@@ -69,6 +69,15 @@ sleep 1
 curl -fsS --retry 5 --retry-connrefused --retry-delay 1 "$APP_URL/api/v1/health"
 echo
 kill -0 "$server"
+# Exercise actual HTTP headers without Swagger's JSON preference or an AJAX hint.
+for accept in '*/*' ''; do
+  result=$(curl -sS -o "$work/guest.json" -w '%{http_code} %{content_type}' \
+    -H "Accept: $accept" "$APP_URL/api/v1/issues")
+  echo "Guest GET /issues with Accept ${accept:-omitted} returned $result"
+  [[ "${result%%;*}" == "401 application/json" ]]
+  php -r '$body = json_decode(file_get_contents($argv[1]), true, 512, JSON_THROW_ON_ERROR);
+    exit(($body["message"] ?? null) === "Unauthenticated." ? 0 : 1);' "$work/guest.json"
+done
 # Pass only a temporary classroom password to the runner. No report containing tokens is saved.
 (
   unset APP_KEY DB_PASSWORD
