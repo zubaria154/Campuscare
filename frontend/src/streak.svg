@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 240" preserveAspectRatio="none">
+<defs>
+ <linearGradient id="panel" x2=".1" y2="1">
+  <stop stop-color="#060609"/><stop offset=".64" stop-color="#18181d"/><stop offset=".96" stop-color="#414145"/><stop offset="1" stop-color="#080808"/>
+ </linearGradient>
+ <pattern id="weave" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(30)">
+  <path d="M0 0h6v6H0zm6 6h6v6H6z" fill="#fff" opacity=".065"/>
+ </pattern>
+ <linearGradient id="fade"><stop stop-color="white"/><stop offset=".67" stop-color="white" stop-opacity="0"/></linearGradient>
+ <linearGradient id="bottom" x2="0" y2="1"><stop offset=".42" stop-color="white" stop-opacity="0"/><stop offset="1" stop-color="white"/></linearGradient>
+ <linearGradient id="ray"><stop stop-color="#c90000" stop-opacity="0"/><stop offset=".65" stop-color="#ed0011"/><stop offset=".8" stop-color="#fff3e5"/><stop offset="1" stop-color="#e60000"/></linearGradient>
+ <filter id="glow" x="-30%" width="160%" y="-80%" height="260%"><feGaussianBlur stdDeviation="5"/></filter>
+ <path id="fold" d="M60 -16L960 112 370 8 335 -16Z M235 -18L960 112 607 -18Z M595 -20L960 112 820 -20Z M810 -15L960 112 960 -10Z M80 36L960 112 305 146Z M380 199L960 112 567 220Z M602 254L960 112 960 236Z"/>
+ <path id="seams" d="M100 33L960 112 356 192 M586 0L960 112 695 213 M365 -3L960 112"/>
+</defs>
+<rect width="960" height="240" fill="#08080a"/>
+<use href="#fold" fill="url(#panel)" stroke="#68686c" stroke-width=".8"/>
+<use href="#fold" fill="url(#weave)"/>
+<use href="#seams" fill="none" stroke="#ff0000" stroke-width="10" filter="url(#glow)"/>
+<use href="#seams" fill="none" stroke="url(#ray)" stroke-width="2.5"/>
+<rect width="960" height="240" fill="url(#fade)"/><rect width="960" height="240" fill="url(#bottom)"/>
+</svg>

@@ -1,0 +1,125 @@
+name: CampusCare CI
+on:
+  push:
+    branches: [develop, 'feature/**']
+  pull_request:
+    branches: [develop, main]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check browser code, HTML and support scripts
+        run: |
+          npm --prefix frontend ci --ignore-scripts --no-fund --no-audit
+          git ls-files -z '*.vue' '*.js' '*.mjs' '*.css' '*.html' | xargs -0 frontend/node_modules/.bin/prettier --check
+          frontend/node_modules/.bin/eslint --config frontend/eslint.config.js frontend/src frontend/*.mjs frontend/*.js frontend/cypress live/server.mjs docs/ui/init.js
+          npm install --prefix "$RUNNER_TEMP/html" --ignore-scripts --no-fund --no-audit vnu-jar@26.12.22
+          java -jar "$RUNNER_TEMP/html/node_modules/vnu-jar/build/dist/vnu.jar" --errors-only frontend/index.html docs/ui/index.html
+          for script in scripts/*.sh; do bash -n "$script"; done
+          PYTHONPYCACHEPREFIX="$RUNNER_TEMP/bytecode" python -m compileall -q docs scripts
+      - name: Prepare disposable settings
+        run: |
+          sed -e "s|^APP_KEY=.*|APP_KEY=base64:$(openssl rand -base64 32)|" \
+              -e "s/^DB_PASSWORD=.*/DB_PASSWORD=$(openssl rand -hex 24)/" \
+              -e "s/^MYSQL_ROOT_PASSWORD=.*/MYSQL_ROOT_PASSWORD=$(openssl rand -hex 24)/" .env.example > .env
+          docker compose config --quiet
+      - name: Build, lint Vue and start services
+        run: docker compose up --build -d
+      - name: Validate the isolated team gateway
+        run: |
+          bash scripts/team-preview.sh render-test > "$RUNNER_TEMP/team.conf"
+          grep -Fq "connect-src 'self' wss://campus-test-8081.app.github.dev" "$RUNNER_TEMP/team.conf"
+          grep -Fq 'location ^~ /api-docs/ { return 404; }' "$RUNNER_TEMP/team.conf"
+          grep -Fq 'access_log off;' "$RUNNER_TEMP/team.conf"
+          docker compose exec -T web sh -ec 'cat >/etc/nginx/team-test.conf && nginx -t -c /etc/nginx/team-test.conf' <<EOF
+          events {}
+          http {
+          $(cat "$RUNNER_TEMP/team.conf")
+          }
+          EOF
+      - name: Verify PHP and run feature tests
+        run: |
+          git ls-files -z '*.php' artisan | xargs -0 docker compose exec -T api vendor/bin/pint --preset psr12 --test
+          docker compose exec -T api sh -ec 'find app routes database tests -name "*.php" -exec php -l {} \;'
+          docker compose exec -T api php artisan migrate --force
+          docker compose exec -T api php artisan db:seed --force
+          docker compose exec -T api php artisan db:seed --force
+          docker compose exec -T db sh -c 'test "$(mysql -N -u campuscare -p"$MYSQL_PASSWORD" campuscare -e "SELECT COUNT(*) FROM issue_history")" = 21'
+          curl --retry 3 -fsSL https://pecl.php.net/get/pcov-1.0.12.tgz -o /tmp/pcov.tgz
+          docker compose cp /tmp/pcov.tgz api:/tmp/pcov.tgz
+          docker compose exec -T api pecl install /tmp/pcov.tgz
+          docker compose exec -T api php -d extension=pcov.so -d pcov.directory=/var/www/html vendor/bin/phpunit --coverage-text --coverage-clover=/tmp/coverage.xml
+          docker compose exec -T api php -r '
+            $metrics = simplexml_load_file("/tmp/coverage.xml")->project->metrics;
+            $total = (int)$metrics["statements"];
+            $covered = (int)$metrics["coveredstatements"];
+            echo "METRIC: PHP coverage $covered/$total", PHP_EOL;
+            exit($total > 0 && 100 * $covered >= 70 * $total ? 0 : 1);'
+      - name: Check web, PHP, Redis and MySQL
+        run: |
+          curl -fsS --retry 5 --retry-connrefused http://127.0.0.1:8080/up
+          curl -fsS http://127.0.0.1:8080/ | grep CampusCare
+          docker compose exec -T redis redis-cli ping | grep PONG
+          docker compose exec -T api php artisan migrate:status
+          test "$(curl -s -o /dev/null -w '%{http_code}' -H 'Accept: application/json' http://127.0.0.1:8080/api/v1/me)" = 401
+      - name: Run the student flow against MySQL in Cypress
+        working-directory: frontend
+        run: |
+          npm install --no-save --package-lock=false --no-audit --no-fund cypress@15 playwright-core@1 axe-core@4
+          export CYPRESS_STUDENT_PASSWORD="$(openssl rand -hex 20)"
+          echo "::add-mask::$CYPRESS_STUDENT_PASSWORD"
+          printf '%s\n' "$CYPRESS_STUDENT_PASSWORD" | docker compose exec -T api php artisan campus:student demo@example.org --from-stdin
+          export CYPRESS_ADMIN_PASSWORD="$(openssl rand -hex 20)"
+          echo "::add-mask::$CYPRESS_ADMIN_PASSWORD"
+          printf '%s\n' "$CYPRESS_ADMIN_PASSWORD" | docker compose exec -T api php artisan campus:demo-admin --from-stdin
+          export CYPRESS_STAFF_PASSWORD="$(openssl rand -hex 20)"
+          echo "::add-mask::$CYPRESS_STAFF_PASSWORD"
+          printf '%s\n' "$CYPRESS_STAFF_PASSWORD" | docker compose exec -T api php artisan campus:demo-admin --staff --from-stdin
+          npx cypress run --browser electron --spec "cypress/e2e/accounts.cy.js,cypress/e2e/report.cy.js"
+          # Isolate the next role-switching scenario from login counters in this disposable stack.
+          docker compose exec -T api php artisan cache:clear
+          npx cypress run --browser electron --spec cypress/e2e/repair.cy.js
+          docker compose exec -T api php artisan cache:clear
+          printf '%s\n' "$CYPRESS_STUDENT_PASSWORD" | docker compose exec -T api php artisan campus:student live@example.org --from-stdin
+          node two-clients.mjs || { docker compose logs --tail=30 worker live; exit 1; }
+          docker compose exec -T api php artisan cache:clear
+          npx playwright-core install firefox
+          command -v microsoft-edge || npx playwright-core install msedge
+          node responsive.mjs
+          cd ..
+          bash scripts/tls-drill.sh
+      - name: Verify an isolated database and private photo restore
+        run: |
+          snapshot=$(bash scripts/backup.sh)
+          COMPARE_LIVE=1 bash scripts/verify-backup.sh "$snapshot"
+      - name: Verify a clean staging installation
+        run: |
+          bash scripts/preview.sh check
+          bash scripts/fresh-install.sh
+      - name: Check illustrated manual and publish it privately
+        run: |
+          python -m pip install --quiet pymupdf
+          python - <<'PY'
+          import fitz
+          with fitz.open("CampusCare-Illustrated-Guide.pdf") as pdf:
+              assert len(pdf)==4
+              for page in pdf:
+                  assert page.get_images() and "Fictional test data" in page.get_text()
+                  assert all(page.rect.contains(fitz.Rect(*block[:4])) for block in page.get_text("blocks"))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CampusCare-Illustrated-Guide
+          path: CampusCare-Illustrated-Guide.pdf
+          if-no-files-found: error
+          retention-days: 30
+      - name: Summarize response status on failure without private request data
+        if: failure()
+        run: |
+          docker compose logs --no-log-prefix web | awk '$6 ~ /^"(GET|POST|PATCH|PUT|DELETE)$/ {split($7,p,/[?]/); print $6, p[1], $9}' | tail -40
+      - if: always()
+        run: docker compose down

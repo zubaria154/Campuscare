@@ -1,0 +1,5 @@
+# Private Codespaces only. TLS terminates at GitHub's forwarding gateway.
+services:
+  web:
+    volumes:
+      - ./.env.preview-nginx:/etc/nginx/conf.d/default.conf:ro

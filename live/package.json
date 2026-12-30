@@ -1,0 +1,1 @@
+{"name":"campuscare-relay","private":true,"dependencies":{"socket.io":"^4.8.1","redis":"^5.0.0"}}

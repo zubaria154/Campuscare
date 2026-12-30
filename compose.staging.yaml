@@ -1,0 +1,22 @@
+services:
+  api:
+    environment: &secure
+      APP_ENV: staging
+      APP_DEBUG: "false"
+      APP_URL: "https://${CAMPUS_HOST:?Missing hostname}${CAMPUS_SUFFIX:-}"
+      SANCTUM_STATEFUL_DOMAINS: "${CAMPUS_HOST}${CAMPUS_SUFFIX:-}"
+      SESSION_SECURE_COOKIE: "true"
+      SESSION_HTTP_ONLY: "true"
+      SESSION_SAME_SITE: lax
+  worker:
+    environment: *secure
+  web:
+    ports: !override
+      - "${CAMPUS_BIND:-127.0.0.1}:${CAMPUS_PORT:-443}:443"
+    environment:
+      CAMPUS_HOST: "${CAMPUS_HOST}"
+      NGINX_ENVSUBST_OUTPUT_DIR: /etc/nginx/campus
+      NGINX_ENVSUBST_FILTER: "^CAMPUS_HOST$"
+    volumes:
+      - ./docker/tls.conf:/etc/nginx/templates/site.conf.template:ro
+      - ${CAMPUS_CERT_DIR:?Missing absolute certificate directory}:/run/tls:ro
