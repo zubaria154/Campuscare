@@ -11,8 +11,4 @@ storage/framework/sessions/*
 *.pem
 *.key
 auth.json
-
-frontend
-docs
-bootstrap/cache/*.php
-storage/framework/views/*.php
+backups/
