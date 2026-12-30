@@ -1,0 +1,115 @@
+# CampusCare API reference
+
+This reference describes the Laravel API on Paul's branch through [#19](https://github.com/zubaria154/Campuscare/pull/19). The [OpenAPI 3.0.3 file](openapi.yaml) describes 22 method/path combinations across 17 paths. [Install the backend](installation.md) or [run the Postman collection](testing.md).
+
+## Start a session
+
+Use `http://127.0.0.1:8184/api/v1` for the local demo. All paths below are relative to this base. Send `Accept: application/json` and use `Content-Type: application/json` for JSON writes. Supply `Authorization: Bearer <token>` on every protected request. Keep the token private. For protected endpoints, explicitly send `Accept: application/json` even on GET. A signed-out request with `Accept: */*` can trigger a 500 from the existing Laravel login redirect instead of the expected JSON 401. Use the returned account ID and lookup IDs instead of hard-coding IDs.
+
+| Method and path | Who | Success |
+| --- | --- | --- |
+| GET /health | Public | 200 with `{"status":"ok"}` |
+| GET /departments | Public | 200 with an array of IDs and names |
+| POST /auth/register | Public | 201 with a pending student, token and expiry |
+| POST /auth/login | Active accounts | 200 with `user`, `token` and `expires_at` |
+| GET /auth/me | Pending profile or active session | 200 with the account at the response root |
+| POST /auth/logout | Authenticated | 200 and revocation of the current token |
+| PATCH /users/{user}/approve | Active admin | 200 with the approved student. All prior student tokens are revoked |
+| GET /categories | Active accounts | 200 with active IDs, names and default priorities |
+
+Registration requires `name`, `email`, `password` and matching `password_confirmation`. The optional `department_id` must exist if supplied. Use at least eight characters and at most 72 bytes. The pending token lasts 30 minutes and allows profile checks and sign-out. An administrator approves the student with an empty PATCH request. Then log in with email and password to obtain a new portal token. Login lasts two hours or 30 days with `remember: true`.
+
+For the classroom fixture, use a seeded account and the temporary password from installation. This Bash example requires jq. It keeps credentials out of the command text and prints only the queue summary.
+
+```bash
+(
+  set -euo pipefail
+  base=http://127.0.0.1:8184/api/v1
+  read -rs -p 'Temporary demo password: ' password
+  printf '\n'
+  token=$(printf '%s' "$password" |
+    jq -Rs '{email:"admin@demo.campuscare.test",password:.}' |
+    curl -fsS -H 'Accept: application/json' -H 'Content-Type: application/json' \
+      --data-binary @- "$base/auth/login" | jq -er .token)
+  call_api() {
+    printf 'Authorization: Bearer %s\n' "$token" |
+      curl -fsS -H @- -H 'Accept: application/json' "$@"
+  }
+  call_api "$base/dashboard?days=30" | jq '{open, sla}'
+  call_api "$base/issues?status_group=active&days=30" | jq '.meta.total'
+  call_api -X POST "$base/auth/logout"
+)
+```
+
+## Issues and photos
+
+Students see their own issues. Staff see issues assigned to them. Admins see all non-deleted issues. A single report is returned at the JSON root. Collections use the envelopes in the table.
+
+| Method and path | Rules and response |
+| --- | --- |
+| GET /issues | 200 with `data`, `links` and `meta`. The caller's role limits the results before filtering |
+| POST /issues | Student only. 201 with the new submitted issue and attachments |
+| GET /issues/{issue} | 200 with attachments and chronological history |
+| PATCH /issues/{issue} | 200 with the edited record. Supply at least one editable field |
+| PUT /issues/{issue} | Same partial-edit semantics as PATCH |
+| DELETE /issues/{issue} | Admin only. 204 with no body. Soft-deleted records return 404 |
+| GET /attachments/{attachment} | 200 with JPEG or PNG bytes. Use the signed relative URL and a valid bearer token |
+
+Example JSON for a student report, replacing the category ID with an active one from the lookup.
+
+```json
+{
+  "title": "Lecture hall lamp",
+  "description": "Light flickers above the back row.",
+  "category_id": 1,
+  "location_building": "Media Centre",
+  "location_floor": "2",
+  "location_room": "L2"
+}
+```
+
+Priority defaults to the category setting. To override it, use `low`, `medium` or `high`. A comma-separated `location` can supply missing building, floor and room fields. For one optional photo, send multipart form data with the same fields and `photo` (JPEG or PNG up to 750 KiB, maximum 8192 pixels per side). The returned link expires after ten minutes. Prepend only the origin, for example `http://127.0.0.1:8184`, because the path includes `/api/v1`. Preserve the query string and request a fresh detail response after expiry.
+
+Admins can edit any visible report. A reporter can edit their own unassigned report while submitted or acknowledged. Staff use the status route. Each real edit writes one `issue.updated` record with the actor, issue ID, status and changed field names. An unchanged retry or rejected request leaves the audit count unchanged. The API provides no direct audit-log read route on this branch.
+
+## Status changes and conversation
+
+| Method and path | Rules and response |
+| --- | --- |
+| PATCH /issues/{issue}/status | 200 with the updated report and history. Advance one stage per request |
+| GET /issues/{issue}/history | 200 with a chronological `data` array. Students cannot see actor IDs or staff notes |
+| GET /issues/{issue}/comments | 200 with `data`, `links` and `meta`. Up to 20 visible comments per page, oldest first |
+| POST /issues/{issue}/comments | 201 with one comment at the response root. Requires a visible issue and `body` of 1–3,000 characters |
+
+An admin moves a submitted issue to `acknowledged`, then to `assigned`. The assigned staff member in the same department or an admin advances it to `in_progress`, then `resolved`. An admin closes it with `closed`. Each PATCH accepts a `status` and optional staff-only `note` up to 1,000 characters. Only assignment requires and accepts both IDs.
+
+```json
+{"status":"assigned","department_id":1,"assigned_to":3,"note":"Inspect during the break."}
+```
+
+Use the matching staff profile's `department_id` and `id`. Any reader may post a public comment. Only staff with access and admins can set `is_internal: true`. A reply's `parent_id` must refer to a comment on the same issue with the same visibility. Hidden notes do not count toward student pagination totals.
+
+## Filters, dashboard and SLA
+
+| Method and path | Scope and response |
+| --- | --- |
+| GET /dashboard | Staff see their own assignments. Admins see all reports plus category and building totals. 200 with metrics and up to eight active items |
+| GET /analytics/summary | Admin only. 200 with totals, resolution time and SLA results |
+| GET /analytics/by-category | Admin only. 200 with an array of category names and counts |
+
+Compare `GET /issues?status_group=active&days=30` with `GET /dashboard?days=30` using the same account. With unchanged data, `meta.total` equals `open`. The first eight results follow dashboard order if no explicit sort is supplied. The initial classroom data gives four active reports, one submitted report and a 66.7% SLA rate (two of three eligible repairs).
+
+| Filter group | Accepted parameters |
+| --- | --- |
+| Period and scope | All four read routes accept `days` (0 for all, 7, 30 or 90 UTC calendar days including today), existing `department_id` and exact `building` |
+| Workflow | On /issues, `status_group=active` includes submitted, acknowledged, assigned and in-progress reports. `status=open` means submitted only. Combining the two returns 422. Use `unassigned=1` for unfinished reports awaiting assignment |
+| Search | `q` or `search`, `category_id` or `category`, `priority`, partial `location`, UTC `date` (YYYY-MM-DD) and `following=1`. Aliases must agree |
+| List ordering | `sort` accepts newest, oldest or priority. `page` starts at 1 and `per_page` accepts 1–100, default 20 |
+
+For calculation rules and examples see [issue analytics](../issue-api-week4.md) and [workflow notes](../issue-api-week3.md).
+
+## Errors and team integration
+
+Read `message` and any field-specific `errors`. A 401 means the user needs valid credentials. A 403 indicates insufficient access, inactive status or an invalid signed URL. A 404 indicates a missing resource. On 409 refresh the current state before retrying. Correct invalid fields on 422. Respect the retry interval on 429. The portal limit is 60 requests per minute by user ID or IP, with an additional 10 credential requests per minute per IP for registration and login. Health is outside these limits.
+
+This branch follows the [group routes](../../routes/api.php), [issue fixes](https://github.com/zubaria154/Campuscare/pull/19) and the six-stage workflow in [Tang's proposed contract](https://github.com/zubaria154/Campuscare/pull/17). When consolidating the group specification, include `status_group`, `days` and `department_id` on GET /issues, keep the submitted-only alias and test both GET responses with identical filters. [Phyu's client](https://github.com/zubaria154/Campuscare/pull/15) uses the signed photo and comment APIs. [Agee's QA tests](https://github.com/zubaria154/Campuscare/pull/10) and [Tang's proposed changes](https://github.com/zubaria154/Campuscare/pull/16) remain on their own branches.
