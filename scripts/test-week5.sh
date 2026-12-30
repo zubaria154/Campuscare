@@ -12,7 +12,7 @@ umask 077
 unset DB_URL DB_SOCKET
 work=$(mktemp -d)
 export LARAVEL_STORAGE_PATH="$work/storage"
-mkdir -p "$LARAVEL_STORAGE_PATH/app/private/reports" "$LARAVEL_STORAGE_PATH/logs"
+mkdir -p "$LARAVEL_STORAGE_PATH"/{app/private/reports,logs,framework/views,framework/sessions,framework/cache/data}
 export APP_ENV=testing DB_CONNECTION=mysql DB_HOST=127.0.0.1
 export DB_DATABASE=campuscare_w2_test DB_USERNAME=week5
 export APP_KEY="base64:$(openssl rand -base64 32)"
@@ -21,7 +21,9 @@ export DB_PASSWORD="$(openssl rand -hex 24)" MYSQL_ROOT_PASSWORD="$(openssl rand
 export MYSQL_USER="$DB_USERNAME" MYSQL_PASSWORD="$DB_PASSWORD" MYSQL_DATABASE="$DB_DATABASE"
 db=$(docker run -d -p 127.0.0.1::3306 -e MYSQL_DATABASE -e MYSQL_USER -e MYSQL_PASSWORD -e MYSQL_ROOT_PASSWORD mysql:8.4)
 trap 'docker rm -fv "$db" >/dev/null; rm -rf -- "$work"' EXIT
-export DB_PORT=$(docker port "$db" 3306/tcp | cut -d: -f2)
+DB_PORT=$(docker port "$db" 3306/tcp | cut -d: -f2)
+[[ $DB_PORT =~ ^[0-9]+$ ]]
+export DB_PORT
 ready() {
   docker exec "$db" mysqladmin ping -h 127.0.0.1 --silent >/dev/null 2>&1
 }
@@ -59,7 +61,7 @@ dump_rows() {
   docker exec "$db" sh -ec 'export MYSQL_PWD="$MYSQL_ROOT_PASSWORD"; exec mysqldump -u root --compact --no-create-info --skip-comments --set-gtid-purged=OFF --order-by-primary "$1"' sh "$1"
 }
 dump_rows "$DB_DATABASE" > "$work/source.sql"
-id=$(php artisan campus:backup)
+id=$(php artisan campus:backup) || { echo "$id" >&2; exit 1; }
 [[ $id =~ ^snapshot-[0-9]{8}T[0-9]{6}Z-[a-f0-9]{12}$ ]]
 snapshot="$LARAVEL_STORAGE_PATH/backups/$id"
 restore=(php artisan campus:restore "$id" "$target" "--confirm=$id")
