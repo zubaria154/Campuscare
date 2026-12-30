@@ -1,0 +1,19 @@
+name: Week 5 database on MySQL 8.4
+on:
+  push:
+    branches: [feature/database-week5]
+    paths-ignore: ['docs/**']
+permissions:
+  contents: read
+jobs:
+  database:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install locked PHP dependencies
+        run: composer install --no-interaction --prefer-dist --no-progress
+      - name: Run the disposable database checks
+        run: bash scripts/test-week5.sh
