@@ -24,6 +24,7 @@ GET /api/v1/issues?following=1
 GET /api/v1/issues?search=CC-1045
 GET /api/v1/issues?q=%231045
 GET /api/v1/issues?building=Main%20Library&unassigned=1
+GET /api/v1/issues?status_group=active&days=30&department_id=2&building=Main%20Library
 ```
 
 Students see their own reports, staff see assigned reports and admins see all reports. Filters narrow that selection. Deleted reports stay hidden. The response keeps the existing `data`, `links` and `meta` format. Each list item also supplies `category` and `department` names, a comma-separated `location` alongside the three location fields, and a boolean `following` for the caller.
@@ -35,11 +36,13 @@ Students see their own reports, staff see assigned reports and admins see all re
 | `building` | Match the complete building name instead of part of a room, floor or building. |
 | `unassigned` | Set to `1` to limit the list to reports without an assignee, excluding resolved and closed reports. |
 | `category` or `category_id` | Use an existing category ID from `GET /api/v1/categories`. |
-| `status` | `submitted`, `acknowledged`, `assigned`, `in_progress`, `resolved` or `closed`. The filter `open` means `submitted`. |
+| `status` | `submitted`, `acknowledged`, `assigned`, `in_progress`, `resolved` or `closed`. The legacy filter `status=open` still means `submitted` only. |
+| `status_group` | Use `active` for all four unfinished stages (submitted, acknowledged, assigned and in progress). Combining this with `status` or specifying another group returns HTTP 422. |
+| `days` and `department_id` | Apply the same UTC period and department filters as the dashboard. |
 | `priority` | `high`, `medium` or `low`. |
 | `date` | UTC creation day in `YYYY-MM-DD` format. The next midnight is excluded. |
 | `following` | Set to `1` for reports bookmarked by the signed-in user. |
-| `sort` | `newest` by default, `oldest`, or `priority` for high to low with newest first. Issue ID breaks timestamp ties. |
+| `sort` | Use `newest`, `oldest`, or `priority` for high to low with newest first. The default is newest first, except that `status_group=active` defaults to dashboard order. Issue ID breaks timestamp ties. |
 | `page` and `per_page` | Page starts at 1 and is capped at 1,000,000. Page size defaults to 20 and accepts 1–100. |
 
 Different filters combine with AND. The list uses literal substring matching, so `%`, `_` and `!` are ordinary characters. For example, encode a percent sign as `%25` in a URL. Invalid values or conflicting aliases return HTTP 422. Pagination links retain validated filters.
@@ -59,7 +62,7 @@ Staff see only issues assigned to them, including the ratings on those issues. A
 - `total`, `open`, `resolved` and `statuses` give counts, including zeroes for all unused stages.
 - `mean_hours` is the same average as `avg_resolution_hours` below. The two responses share `measured`, `eligible`, `met` and `sla`.
 - `rating_count` and `rating` give the count and average of the selected feedback. No ratings gives a null average.
-- `queue` shows up to eight open reports, high priority first and oldest first within each priority. For the full list, request `/issues?sort=priority`.
+- `queue` shows up to eight open reports, high priority first and oldest first within each priority. For the full list, request `GET /api/v1/issues?status_group=active` with the same `days`, `department_id` and `building` filters. Omit `sort` to preserve dashboard order. For the same user and unchanged data, `meta.total` matches the dashboard’s `open` count.
 - Admins also receive `categories` with `id`, `label` and `qty`, and `buildings` with `label` and `qty`.
 
 ### Admin analytics
@@ -93,7 +96,7 @@ The category endpoint returns an array such as `[{"category":"Electrical","count
 After installing Composer dependencies, run the focused tests and then the full suite.
 
 ```sh
-php vendor/bin/phpunit --filter='IssueSearchTest|IssueAnalyticsTest|IssueDashboardTest'
+php vendor/bin/phpunit --filter='IssueSearchTest|IssueAnalyticsTest|IssueDashboardTest|IssueActiveQueueTest'
 php vendor/bin/phpunit
 ```
 
