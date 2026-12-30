@@ -1,0 +1,1948 @@
+{
+  "info": {
+    "name": "CampusCare | Database and API verification",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Run in order using a fresh disposable local CampusDemoSeeder database. Requires a private demoPassword environment value and probe.png in the working directory. Creates a test student and soft-deletes its own report. See testing.md."
+  },
+  "variable": [
+    {
+      "key": "origin",
+      "value": "http://127.0.0.1:8184"
+    },
+    {
+      "key": "baseUrl",
+      "value": "{{origin}}/api/v1"
+    }
+  ],
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "if (!pm.environment.get('demoPassword')) { throw new Error('Supply the local demoPassword first.'); }",
+          "if (!pm.variables.get('newEmail')) {",
+          "  pm.variables.set('newEmail', 'review-' + pm.variables.replaceIn('{{$guid}}') + '@example.test');",
+          "}"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "Service is healthy",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/health",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Service is healthy\", () => {",
+              "  const data = pm.response.json();",
+              "  pm.expect(data.status).to.eql('ok');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Departments are public",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/departments",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Departments are public\", () => {",
+              "  const data = pm.response.json();",
+              "  pm.expect(data.map(d => d.name)).to.include('Campus IT (Demo)');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Guests cannot list issues",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/issues",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 401\", () => pm.response.to.have.status(401));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Register pending student",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/auth/register",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Campus Demo\",\n  \"email\": \"{{newEmail}}\",\n  \"password\": \"{{demoPassword}}\",\n  \"password_confirmation\": \"{{demoPassword}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+              "pm.test(\"Register pending student\", () => {",
+              "  const data = pm.response.json();",
+              "  pm.expect(data.user.status).to.eql('pending');",
+              "  pm.expect(data.user.role).to.eql('student');",
+              "  pm.variables.set('studentId', data.user.id);",
+              "  pm.variables.set('pending', data.token);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Pending profile is readable",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/auth/me",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{pending}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Pending profile is readable\", () => {",
+              "  const data = pm.response.json();",
+              "  pm.expect(data.status).to.eql('pending');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Pending account cannot use the portal",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/issues",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{pending}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 403\", () => pm.response.to.have.status(403));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Admin signs in",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/auth/login",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"admin@demo.campuscare.test\",\n  \"password\": \"{{demoPassword}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Admin signs in\", () => {",
+              "  const data = pm.response.json();",
+              "  pm.expect(data.user.role).to.eql('admin');",
+              "  pm.expect(data.token).to.be.a('string').and.not.empty;",
+              "  pm.expect(data.expires_at).to.be.a('string');",
+              "  pm.variables.set('admin', data.token);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Admin approves student",
+      "request": {
+        "method": "PATCH",
+        "url": "{{baseUrl}}/users/{{studentId}}/approve",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{admin}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Admin approves student\", () => {",
+              "  const data = pm.response.json();",
+              "  pm.expect(data.status).to.eql('active');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Approval invalidates pending token",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/auth/me",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{pending}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 401\", () => pm.response.to.have.status(401));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Repeat approval conflicts",
+      "request": {
+        "method": "PATCH",
+        "url": "{{baseUrl}}/users/{{studentId}}/approve",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{admin}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 409\", () => pm.response.to.have.status(409));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Approved student signs in",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/auth/login",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{newEmail}}\",\n  \"password\": \"{{demoPassword}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Approved student signs in\", () => {",
+              "  const data = pm.response.json();",
+              "  pm.expect(data.user.role).to.eql('student');",
+              "  pm.expect(data.token).to.be.a('string').and.not.empty;",
+              "  pm.expect(data.expires_at).to.be.a('string');",
+              "  pm.variables.set('student', data.token);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Network staff signs in",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/auth/login",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"network@demo.campuscare.test\",\n  \"password\": \"{{demoPassword}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Network staff signs in\", () => {",
+              "  const data = pm.response.json();",
+              "  pm.expect(data.user.role).to.eql('staff');",
+              "  pm.expect(data.token).to.be.a('string').and.not.empty;",
+              "  pm.expect(data.expires_at).to.be.a('string');",
+              "  pm.variables.set('staff', data.token);",
+              "  pm.variables.set('staffId', data.user.id);",
+              "  pm.variables.set('dept', data.user.department_id);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Choose an active category",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/categories",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{student}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Choose an active category\", () => {",
+              "  const data = pm.response.json();",
+              "  const category = data.find(c => c.name === 'Electrical');",
+              "  pm.expect(category.id).to.be.a('number');",
+              "  pm.variables.set('category', category.id);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Demo SLA includes three repairs",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/analytics/summary?days=30",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{admin}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Demo SLA includes three repairs\", () => {",
+              "  const data = pm.response.json();",
+              "  pm.expect(data).to.include({total_issues:7, open:4, eligible:3, met:2, sla:66.7});",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Category counts sum to seven",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/analytics/by-category",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{admin}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Category counts sum to seven\", () => {",
+              "  const data = pm.response.json();",
+              "  pm.expect(data.reduce((n, c) => n+c.count, 0)).to.eql(7);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Staff cannot read global analytics",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/analytics/summary",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{staff}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 403\", () => pm.response.to.have.status(403));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Compare dashboard queue",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/dashboard?days=30",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{admin}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Compare dashboard queue\", () => {",
+              "  const data = pm.response.json();",
+              "  pm.expect(data.open).to.eql(4);",
+              "  pm.variables.set('queue',data.queue.map(i => i.id));",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Active filter matches order and total",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/issues?status_group=active&days=30&per_page=10",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{admin}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Active filter matches order and total\", () => {",
+              "  const data = pm.response.json();",
+              "  pm.expect(data.meta.total).to.eql(4);",
+              "  pm.expect(data.data.map(i => i.id)).to.eql(pm.variables.get('queue'));",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Dashboard scopes staff by department and building",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/dashboard?department_id={{dept}}&days=7&building=Science%20Hall",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{staff}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Dashboard scopes staff by department and building\", () => {",
+              "  const data = pm.response.json();",
+              "  pm.expect(data.open).to.eql(1);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "List scopes staff by department and building",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/issues?status_group=active&department_id={{dept}}&days=7&building=Science%20Hall",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{staff}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"List scopes staff by department and building\", () => {",
+              "  const data = pm.response.json();",
+              "  pm.expect(data.meta.total).to.eql(1);",
+              "  pm.expect(data.data[0].status).to.eql('in_progress');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Legacy open means submitted only",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/issues?status=open",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{admin}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Legacy open means submitted only\", () => {",
+              "  const data = pm.response.json();",
+              "  pm.expect(data.meta.total).to.eql(1);",
+              "  pm.expect(data.data[0].status).to.eql('submitted');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Conflicting status filters rejected",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/issues?status=open&status_group=active",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{admin}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 422\", () => pm.response.to.have.status(422));",
+              "pm.test(\"Conflicting status filters rejected\", () => {",
+              "  const data = pm.response.json();",
+              "  pm.expect(data.errors).to.have.property('status_group');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Invalid time window rejected",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/issues?days=8",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{admin}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 422\", () => pm.response.to.have.status(422));",
+              "pm.test(\"Invalid time window rejected\", () => {",
+              "  const data = pm.response.json();",
+              "  pm.expect(data.errors).to.have.property('days');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Validate report fields",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/issues",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{student}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"title\": \"Incomplete\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 422\", () => pm.response.to.have.status(422));",
+              "pm.test(\"Validate report fields\", () => {",
+              "  const data = pm.response.json();",
+              "  pm.expect(data.errors).to.have.property('description');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Student submits a private photo",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/issues",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{student}}"
+          }
+        ],
+        "body": {
+          "mode": "formdata",
+          "formdata": [
+            {
+              "key": "title",
+              "value": "Lecture hall lamp",
+              "type": "text"
+            },
+            {
+              "key": "description",
+              "value": "Light flickers above the back row.",
+              "type": "text"
+            },
+            {
+              "key": "category_id",
+              "value": "{{category}}",
+              "type": "text"
+            },
+            {
+              "key": "location_building",
+              "value": "Media Centre",
+              "type": "text"
+            },
+            {
+              "key": "location_floor",
+              "value": "2",
+              "type": "text"
+            },
+            {
+              "key": "location_room",
+              "value": "L2",
+              "type": "text"
+            },
+            {
+              "key": "photo",
+              "type": "file",
+              "src": "probe.png"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+              "pm.test(\"Student submits a private photo\", () => {",
+              "  const data = pm.response.json();",
+              "  pm.expect(data.status).to.eql('submitted');",
+              "  pm.expect(data.attachments[0].url).to.match(/^\\/api\\/v1\\/attachments\\/\\d+\\?/);",
+              "  pm.variables.set('issueId', data.id);",
+              "  pm.variables.set('photoPath',data.attachments[0].url);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reporter retrieves signed photo",
+      "request": {
+        "method": "GET",
+        "url": "{{origin}}{{photoPath}}",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{student}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Reporter retrieves signed photo\", () => {",
+              "  pm.expect(pm.response.headers.get('Content-Type')).to.include('image/png');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Unassigned staff cannot read report",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/issues/{{issueId}}",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{staff}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 403\", () => pm.response.to.have.status(403));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reporter sees new issue",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/issues/{{issueId}}",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{student}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Reporter sees new issue\", () => {",
+              "  const data = pm.response.json();",
+              "  pm.expect(data.history.map(h=>h.new_status)).to.eql(['submitted']);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reporter changes title",
+      "request": {
+        "method": "PATCH",
+        "url": "{{baseUrl}}/issues/{{issueId}}",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{student}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"title\": \"Lecture hall lighting\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Reporter changes title\", () => {",
+              "  const data = pm.response.json();",
+              "  pm.expect(data.title).to.eql('Lecture hall lighting');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Partial PUT edits room",
+      "request": {
+        "method": "PUT",
+        "url": "{{baseUrl}}/issues/{{issueId}}",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{student}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"location_room\": \"L3\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Partial PUT edits room\", () => {",
+              "  const data = pm.response.json();",
+              "  pm.expect(data.location_room).to.eql('L3');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Unchanged retry succeeds",
+      "request": {
+        "method": "PUT",
+        "url": "{{baseUrl}}/issues/{{issueId}}",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{student}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"location_room\": \"L3\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Unchanged retry succeeds\", () => {",
+              "  const data = pm.response.json();",
+              "  pm.expect(data.location_room).to.eql('L3');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Search filters and pagination",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/issues?q=lighting&category_id={{category}}&page=1&per_page=1",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{student}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Search filters and pagination\", () => {",
+              "  const data = pm.response.json();",
+              "  pm.expect(data.meta.total).to.eql(1);",
+              "  pm.expect(data.data[0].id).to.eql(pm.variables.get('issueId'));",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Skipping a stage is rejected",
+      "request": {
+        "method": "PATCH",
+        "url": "{{baseUrl}}/issues/{{issueId}}/status",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{admin}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"status\": \"resolved\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 409\", () => pm.response.to.have.status(409));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Move to acknowledged",
+      "request": {
+        "method": "PATCH",
+        "url": "{{baseUrl}}/issues/{{issueId}}/status",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{admin}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"status\": \"acknowledged\",\n  \"note\": \"Network team to inspect\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Move to acknowledged\", () => {",
+              "  const data = pm.response.json();",
+              "  pm.expect(data.status).to.eql('acknowledged');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Move to assigned",
+      "request": {
+        "method": "PATCH",
+        "url": "{{baseUrl}}/issues/{{issueId}}/status",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{admin}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"status\": \"assigned\",\n  \"assigned_to\": {{staffId}},\n  \"department_id\": {{dept}}\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Move to assigned\", () => {",
+              "  const data = pm.response.json();",
+              "  pm.expect(data.status).to.eql('assigned');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reporter edit locked after assignment",
+      "request": {
+        "method": "PATCH",
+        "url": "{{baseUrl}}/issues/{{issueId}}",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{student}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"title\": \"Blocked change\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 403\", () => pm.response.to.have.status(403));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Move to in_progress",
+      "request": {
+        "method": "PATCH",
+        "url": "{{baseUrl}}/issues/{{issueId}}/status",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{staff}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"status\": \"in_progress\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Move to in_progress\", () => {",
+              "  const data = pm.response.json();",
+              "  pm.expect(data.status).to.eql('in_progress');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Public comment",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/issues/{{issueId}}/comments",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{student}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"body\": \"Please confirm when fixed.\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+              "pm.test(\"Public comment\", () => {",
+              "  const data = pm.response.json();",
+              "  pm.expect(data.is_internal).to.eql(false);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Staff note",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/issues/{{issueId}}/comments",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{staff}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"body\": \"Internal checklist\",\n  \"is_internal\": true\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+              "pm.test(\"Staff note\", () => {",
+              "  const data = pm.response.json();",
+              "  pm.expect(data.is_internal).to.eql(true);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Students cannot write internal notes",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/issues/{{issueId}}/comments",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{student}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"body\": \"Private\",\n  \"is_internal\": true\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 403\", () => pm.response.to.have.status(403));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Staff sees both comments",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/issues/{{issueId}}/comments",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{staff}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Staff sees both comments\", () => {",
+              "  const data = pm.response.json();",
+              "  pm.expect(data.meta.total).to.eql(2);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reporter cannot see staff notes",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/issues/{{issueId}}/comments",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{student}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Reporter cannot see staff notes\", () => {",
+              "  const data = pm.response.json();",
+              "  pm.expect(data.meta.total).to.eql(1);",
+              "  pm.expect(data.data[0].is_internal).to.eql(false);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Move to resolved",
+      "request": {
+        "method": "PATCH",
+        "url": "{{baseUrl}}/issues/{{issueId}}/status",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{staff}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"status\": \"resolved\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Move to resolved\", () => {",
+              "  const data = pm.response.json();",
+              "  pm.expect(data.status).to.eql('resolved');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Move to closed",
+      "request": {
+        "method": "PATCH",
+        "url": "{{baseUrl}}/issues/{{issueId}}/status",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{admin}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"status\": \"closed\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Move to closed\", () => {",
+              "  const data = pm.response.json();",
+              "  pm.expect(data.status).to.eql('closed');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "All six stages with private fields removed",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/issues/{{issueId}}/history",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{student}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"All six stages with private fields removed\", () => {",
+              "  const data = pm.response.json();",
+              "  pm.expect(data.data.map(h=>h.new_status)).to.eql(['submitted','acknowledged','assigned','in_progress','resolved','closed']);",
+              "  data.data.forEach(h => { pm.expect(h).not.to.have.property('note'); pm.expect(h).not.to.have.property('changed_by'); });",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Admin can see transition note",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/issues/{{issueId}}/history",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{admin}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Admin can see transition note\", () => {",
+              "  const data = pm.response.json();",
+              "  pm.expect(data.data[1].note).to.eql('Network team to inspect');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Student deletion forbidden",
+      "request": {
+        "method": "DELETE",
+        "url": "{{baseUrl}}/issues/{{issueId}}",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{student}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 403\", () => pm.response.to.have.status(403));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Admin soft deletes only the test issue",
+      "request": {
+        "method": "DELETE",
+        "url": "{{baseUrl}}/issues/{{issueId}}",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{admin}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 204\", () => pm.response.to.have.status(204));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Deleted report no longer visible",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/issues/{{issueId}}",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{admin}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 404\", () => pm.response.to.have.status(404));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Sign out student",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/auth/logout",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{student}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Sign out student\", () => {",
+              "  const data = pm.response.json();",
+              "  pm.expect(data.message).to.eql('Logged out');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Sign out staff",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/auth/logout",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{staff}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Sign out staff\", () => {",
+              "  const data = pm.response.json();",
+              "  pm.expect(data.message).to.eql('Logged out');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Sign out admin",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/auth/logout",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{admin}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Sign out admin\", () => {",
+              "  const data = pm.response.json();",
+              "  pm.expect(data.message).to.eql('Logged out');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Logged out token rejected",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/auth/me",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{admin}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 401\", () => pm.response.to.have.status(401));"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

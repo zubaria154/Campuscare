@@ -1,0 +1,2041 @@
+openapi: 3.0.3
+info:
+  title: CampusCare database and issue API
+  version: 1.0.0
+  description: >-
+    Group API including the work through PR #19. Send Accept: application/json. Authorize with the raw
+    Sanctum token returned by login. Only the signed attachment URL includes its own /api/v1 prefix. See
+    api.md for scope and testing.md for the executable collection.
+servers:
+  - url: http://127.0.0.1:8184/api/v1
+    description: Isolated local demo
+security:
+  - bearerAuth: []
+paths:
+  /health:
+    get:
+      tags:
+        - Service
+      operationId: health
+      summary: Check API availability
+      description: Confirms Laravel responds. Use the departments endpoint to check the database.
+      security: []
+      responses:
+        '200':
+          description: Check API availability.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - status
+                properties:
+                  status:
+                    type: string
+                    enum:
+                      - ok
+  /departments:
+    get:
+      tags:
+        - Lookups
+      operationId: listDepartments
+      summary: List departments
+      description: Ordered by name.
+      security: []
+      responses:
+        '200':
+          description: List departments.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required:
+                    - id
+                    - name
+                  properties:
+                    id:
+                      type: integer
+                      minimum: 1
+                    name:
+                      type: string
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /categories:
+    get:
+      tags:
+        - Lookups
+      operationId: listCategories
+      summary: List categories
+      description: Active categories only, ordered by name.
+      responses:
+        '200':
+          description: List categories.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required:
+                    - id
+                    - name
+                    - default_priority
+                  properties:
+                    id:
+                      type: integer
+                      minimum: 1
+                    name:
+                      type: string
+                    default_priority:
+                      type: string
+                      enum:
+                        - high
+                        - medium
+                        - low
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /auth/register:
+    post:
+      tags:
+        - Accounts
+      operationId: register
+      summary: Register a pending student
+      description: Returns a 30-minute profile-only token. An admin must approve the student before a new login.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Registration'
+      responses:
+        '201':
+          description: Register a pending student.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Credentials'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /auth/login:
+    post:
+      tags:
+        - Accounts
+      operationId: login
+      summary: Sign in to the portal
+      description: Active accounts receive a two-hour token or 30 days if remember is true.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Login'
+      responses:
+        '200':
+          description: Sign in to the portal.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Credentials'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /auth/me:
+    get:
+      tags:
+        - Accounts
+      operationId: profile
+      summary: Read the current account
+      description: Accepts a pending profile token or an active portal token. The account is unwrapped.
+      responses:
+        '200':
+          description: Read the current account.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Account'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /auth/logout:
+    post:
+      tags:
+        - Accounts
+      operationId: logout
+      summary: Sign out
+      description: Revokes only the token in this request.
+      responses:
+        '200':
+          description: Sign out.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - message
+                properties:
+                  message:
+                    type: string
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /users/{user}/approve:
+    patch:
+      tags:
+        - Accounts
+      operationId: approve
+      summary: Approve a pending student
+      description: Admins only. Revokes previous tokens. The student must log in again.
+      responses:
+        '200':
+          description: Approve a pending student.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Account'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+      parameters:
+        - name: user
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+  /issues:
+    get:
+      tags:
+        - Issues
+      operationId: listIssues
+      summary: Search and paginate visible issues
+      description: >-
+        Students see their reports, staff see their assignments and admins see all reports. Filters are
+        combined with AND. Deleted reports are excluded. For the full dashboard queue use
+        status_group=active with matching days, department_id and building and omit sort. The list
+        meta.total then equals the dashboard open count for the same caller and data.
+      parameters:
+        - name: status_group
+          in: query
+          description: >-
+            Use active for submitted, acknowledged, assigned and in_progress together. Combining with
+            status returns 422.
+          schema:
+            type: string
+            enum:
+              - active
+        - name: status
+          in: query
+          description: >-
+            Exact workflow stage. The legacy value open selects submitted only. Omit when using
+            status_group.
+          schema:
+            type: string
+            enum:
+              - submitted
+              - acknowledged
+              - assigned
+              - in_progress
+              - resolved
+              - closed
+              - open
+        - name: days
+          in: query
+          description: UTC calendar days by creation time, including today. Zero includes all dates.
+          schema:
+            type: integer
+            enum:
+              - 0
+              - 7
+              - 30
+              - 90
+            default: 0
+        - name: department_id
+          in: query
+          description: Existing department ID from GET /departments.
+          schema:
+            type: integer
+            minimum: 1
+        - name: building
+          in: query
+          description: Match the entire building name.
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 255
+        - name: q
+          in: query
+          description: >-
+            Literal text in the title or description. Digits also match the ID. For ID only use CC-123 or
+            #123 (encode # as %23 in a URL).
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 100
+        - name: search
+          in: query
+          description: Alias of q. Both values must match if supplied together.
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 100
+        - name: location
+          in: query
+          description: Literal substring of the building, floor or room.
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 100
+        - name: category_id
+          in: query
+          description: Existing category ID. GET /categories lists active categories.
+          schema:
+            type: integer
+            minimum: 1
+        - name: category
+          in: query
+          description: Alias of category_id. Both values must match if supplied together.
+          schema:
+            type: integer
+            minimum: 1
+        - name: priority
+          in: query
+          description: Exact priority.
+          schema:
+            type: string
+            enum:
+              - high
+              - medium
+              - low
+        - name: date
+          in: query
+          description: UTC creation day from 1000-01-01 through 9999-12-30 inclusive.
+          schema:
+            type: string
+            format: date
+        - name: unassigned
+          in: query
+          description: Only unfinished reports without an assignee. Omit to disable.
+          schema:
+            type: integer
+            enum:
+              - 1
+        - name: following
+          in: query
+          description: Only reports bookmarked by the caller. Omit to disable.
+          schema:
+            type: integer
+            enum:
+              - 1
+        - name: sort
+          in: query
+          description: >-
+            Default newest. With status_group=active, omit sort to match the dashboard (high priority
+            then oldest first). Explicit priority orders high to low then newest first. ID breaks time
+            ties.
+          schema:
+            type: string
+            enum:
+              - newest
+              - oldest
+              - priority
+        - name: page
+          in: query
+          description: One-based page number.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 1000000
+            default: 1
+        - name: per_page
+          in: query
+          description: Maximum number of reports per page.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+      responses:
+        '200':
+          description: Filtered page. An empty result has an empty data array.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IssueSearchPage'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+    post:
+      tags:
+        - Issues
+      operationId: createIssue
+      summary: Submit an issue
+      description: >-
+        An active student creates a submitted report and follows it automatically. Use JSON without a
+        photo or multipart form data with a photo. Choose an active category from GET /categories.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewReport'
+            example:
+              title: Library desk light
+              description: Lamp flickers when switched on.
+              category_id: 1
+              location_building: Library
+              location_floor: Ground
+              location_room: Desk 3
+          multipart/form-data:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/NewReport'
+                - type: object
+                  properties:
+                    photo:
+                      type: string
+                      format: binary
+                      description: One optional JPEG or PNG up to 750 KiB and 8192 pixels on either side.
+      responses:
+        '201':
+          description: New issue with a list of attachment links.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreatedReport'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          description: The server could not store the photo or save the report.
+  /dashboard:
+    get:
+      tags:
+        - Analytics
+      operationId: getDashboard
+      summary: Read the staff or admin dashboard
+      description: >-
+        Staff see only their assignments. Admins see all matching issues plus category and building
+        breakdowns. Every aggregate and the queue exclude deleted issues. Students receive 403.
+      parameters:
+        - name: days
+          in: query
+          description: UTC calendar days by creation time, including today. Zero includes all dates.
+          schema:
+            type: integer
+            enum:
+              - 0
+              - 7
+              - 30
+              - 90
+            default: 0
+        - name: department_id
+          in: query
+          description: Existing department ID from GET /departments.
+          schema:
+            type: integer
+            minimum: 1
+        - name: building
+          in: query
+          description: Match the entire building name.
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 255
+      responses:
+        '200':
+          description: Counts, resolution time, service targets, feedback and up to eight active issues.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IssueDashboard'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /analytics/summary:
+    get:
+      tags:
+        - Analytics
+      operationId: getAnalyticsSummary
+      summary: Read service-level metrics
+      description: >-
+        Admins only. Counts and resolution metrics use matching non-deleted issues. The open count
+        includes in_progress.
+      parameters:
+        - name: days
+          in: query
+          description: UTC calendar days by creation time, including today. Zero includes all dates.
+          schema:
+            type: integer
+            enum:
+              - 0
+              - 7
+              - 30
+              - 90
+            default: 0
+        - name: department_id
+          in: query
+          description: Existing department ID from GET /departments.
+          schema:
+            type: integer
+            minimum: 1
+        - name: building
+          in: query
+          description: Match the entire building name.
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 255
+      responses:
+        '200':
+          description: >-
+            Metrics for the selected cohort. With no matches the counts are zero and the averages and
+            percentage are null.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IssueAnalyticsSummary'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /analytics/by-category:
+    get:
+      tags:
+        - Analytics
+      operationId: getAnalyticsByCategory
+      summary: Count reports by category
+      description: >-
+        Admins only. Categories with matching non-deleted reports are ordered by descending count, then
+        by name.
+      parameters:
+        - name: days
+          in: query
+          description: UTC calendar days by creation time, including today. Zero includes all dates.
+          schema:
+            type: integer
+            enum:
+              - 0
+              - 7
+              - 30
+              - 90
+            default: 0
+        - name: department_id
+          in: query
+          description: Existing department ID from GET /departments.
+          schema:
+            type: integer
+            minimum: 1
+        - name: building
+          in: query
+          description: Match the entire building name.
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 255
+      responses:
+        '200':
+          description: Array of category names and counts. Empty when there are no matches.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required:
+                    - category
+                    - count
+                  properties:
+                    category:
+                      type: string
+                    count:
+                      type: integer
+                      minimum: 1
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /issues/{issue}:
+    get:
+      tags:
+        - Issues
+      operationId: getIssue
+      summary: Read an issue
+      description: >-
+        The reporting student, assigned staff member or an administrator may access this issue. Includes
+        attachment links and status history with private fields omitted for students.
+      parameters:
+        - name: issue
+          in: path
+          required: true
+          description: Issue ID.
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        '200':
+          description: Issue details.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReportDetail'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+    put:
+      tags:
+        - Issues
+      operationId: updateIssue
+      summary: Edit issue details (PUT)
+      description: >-
+        Both PUT and PATCH accept partial edits. Admins may edit any visible issue. The reporting student
+        may edit an unassigned submitted or acknowledged issue. Changed fields are audited. An unchanged
+        retry produces no audit entry.
+      parameters:
+        - name: issue
+          in: path
+          required: true
+          description: Issue ID.
+          schema:
+            type: integer
+            minimum: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReportEdits'
+            example:
+              title: Library desk light near the entrance
+      responses:
+        '200':
+          description: Edited issue without history or attachments.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReportRecord'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+    patch:
+      tags:
+        - Issues
+      operationId: patchIssue
+      summary: Edit issue details (PATCH)
+      description: >-
+        Both PUT and PATCH accept partial edits. Admins may edit any visible issue. The reporting student
+        may edit an unassigned submitted or acknowledged issue. Changed fields are audited. An unchanged
+        retry produces no audit entry.
+      parameters:
+        - name: issue
+          in: path
+          required: true
+          description: Issue ID.
+          schema:
+            type: integer
+            minimum: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReportEdits'
+            example:
+              title: Library desk light near the entrance
+      responses:
+        '200':
+          description: Edited issue without history or attachments.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReportRecord'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+    delete:
+      tags:
+        - Issues
+      operationId: deleteIssue
+      summary: Soft-delete an issue
+      description: Admins only. The server records the deletion in the audit log. Subsequent reads return 404.
+      parameters:
+        - name: issue
+          in: path
+          required: true
+          description: Issue ID.
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        '204':
+          description: Issue deleted. No response body.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /attachments/{attachment}:
+    get:
+      tags:
+        - Attachments
+      operationId: downloadIssueAttachment
+      summary: Download a private report photo
+      description: >-
+        Use the entire relative URL from attachments on the same origin. The link expires after ten
+        minutes. Send a bearer token for an account allowed to view the issue. Request the issue again
+        for a fresh URL.
+      parameters:
+        - name: attachment
+          in: path
+          required: true
+          description: Attachment ID in the signed URL.
+          schema:
+            type: integer
+            minimum: 1
+        - name: expires
+          in: query
+          required: true
+          description: Expiry in Unix seconds, from the URL.
+          schema:
+            type: integer
+            minimum: 1
+        - name: signature
+          in: query
+          required: true
+          description: Server signature from the URL.
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Private file download.
+          headers:
+            Cache-Control:
+              description: Private response that must not be stored.
+              schema:
+                type: string
+                example: private, no-store
+          content:
+            image/jpeg:
+              schema:
+                type: string
+                format: binary
+            image/png:
+              schema:
+                type: string
+                format: binary
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /issues/{issue}/status:
+    patch:
+      tags:
+        - Workflow
+      operationId: transitionIssue
+      summary: Advance the issue by one step
+      description: >-
+        Follow submitted → acknowledged → assigned → in_progress → resolved → closed. Admins may perform
+        any next step. Assigned staff in the same department may move to in_progress or resolved. Only
+        assignment accepts and requires department_id and assigned_to. The server sets target_hours and
+        resolved_at.
+      parameters:
+        - name: issue
+          in: path
+          required: true
+          description: Issue ID.
+          schema:
+            type: integer
+            minimum: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReportTransition'
+            examples:
+              acknowledge:
+                value:
+                  status: acknowledged
+              assign:
+                value:
+                  status: assigned
+                  department_id: 2
+                  assigned_to: 7
+              start:
+                value:
+                  status: in_progress
+              resolve:
+                value:
+                  status: resolved
+                  note: Replaced the lamp.
+              close:
+                value:
+                  status: closed
+      responses:
+        '200':
+          description: Updated issue with ordered history.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TransitionResult'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: The requested step repeats, skips or reverses the current step. Refresh the issue.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - message
+                properties:
+                  message:
+                    type: string
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /issues/{issue}/history:
+    get:
+      tags:
+        - Workflow
+      operationId: getIssueHistory
+      summary: Read ordered status history
+      description: >-
+        The reporting student, assigned staff member or an administrator may access this issue. Student
+        responses omit actor IDs and internal notes.
+      parameters:
+        - name: issue
+          in: path
+          required: true
+          description: Issue ID.
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        '200':
+          description: Status events in ascending ID order.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ReportEvent'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /issues/{issue}/comments:
+    get:
+      tags:
+        - Comments
+      operationId: listIssueComments
+      summary: List visible comments and replies
+      description: >-
+        The reporting student, assigned staff member or an administrator may access this issue. Returns
+        20 comments per page, oldest first. Student results and totals exclude all internal notes.
+      parameters:
+        - name: issue
+          in: path
+          required: true
+          description: Issue ID.
+          schema:
+            type: integer
+            minimum: 1
+        - name: page
+          in: query
+          required: false
+          description: One-based page number.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 1000000
+            default: 1
+      responses:
+        '200':
+          description: Paginated visible comments.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IssueCommentPage'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+    post:
+      tags:
+        - Comments
+      operationId: createIssueComment
+      summary: Post a comment, reply or internal note
+      description: >-
+        The reporting student, assigned staff member or an administrator may access this issue. Only
+        assigned staff and admins can post internal notes. A parent outside this issue or visibility
+        group returns 404. Omit user_id and issue_id.
+      parameters:
+        - name: issue
+          in: path
+          required: true
+          description: Issue ID.
+          schema:
+            type: integer
+            minimum: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewIssueComment'
+            example:
+              body: The desk light is still flickering.
+      responses:
+        '201':
+          description: The new comment at the response root.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IssueCommentRecord'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: Sanctum
+  responses:
+    Unauthorized:
+      description: Token is missing, expired or revoked, or credentials are invalid.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Forbidden:
+      description: Account state, signature or permission check failed.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    NotFound:
+      description: Record or file not found.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    ValidationError:
+      description: Invalid input. Field validation includes an errors map.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    RateLimited:
+      description: Request limit reached. Wait before retrying.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Conflict:
+      description: The record is no longer in the required state.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+  schemas:
+    Error:
+      type: object
+      required:
+        - message
+      properties:
+        message:
+          type: string
+        errors:
+          type: object
+          additionalProperties:
+            type: array
+            items:
+              type: string
+    Account:
+      type: object
+      required:
+        - id
+        - name
+        - email
+        - role
+        - status
+      properties:
+        id:
+          type: integer
+          minimum: 1
+        name:
+          type: string
+        email:
+          type: string
+          format: email
+        role:
+          type: string
+          enum:
+            - student
+            - staff
+            - admin
+        status:
+          type: string
+          enum:
+            - pending
+            - active
+            - disabled
+        department_id:
+          type: integer
+          minimum: 1
+          nullable: true
+        phone:
+          type: string
+          nullable: true
+    Credentials:
+      type: object
+      required:
+        - user
+        - token
+        - expires_at
+      properties:
+        user:
+          $ref: '#/components/schemas/Account'
+        token:
+          type: string
+          description: Private bearer credential. Never include in logs or examples.
+        expires_at:
+          type: string
+          format: date-time
+    Login:
+      type: object
+      required:
+        - email
+        - password
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 255
+        password:
+          type: string
+          format: password
+          maxLength: 72
+          writeOnly: true
+        remember:
+          type: boolean
+          default: false
+    Registration:
+      type: object
+      required:
+        - name
+        - email
+        - password
+        - password_confirmation
+      properties:
+        name:
+          type: string
+          maxLength: 255
+        email:
+          type: string
+          format: email
+          maxLength: 255
+        password:
+          type: string
+          format: password
+          maxLength: 72
+          writeOnly: true
+          minLength: 8
+          description: At most 72 bytes.
+        password_confirmation:
+          type: string
+          format: password
+          maxLength: 72
+          writeOnly: true
+          description: Must match password.
+        department_id:
+          type: integer
+          minimum: 1
+          nullable: true
+    IssueSearchPage:
+      type: object
+      required:
+        - data
+        - links
+        - meta
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/IssueSearchItem'
+        links:
+          type: object
+          required:
+            - first
+            - last
+            - prev
+            - next
+          properties:
+            first:
+              type: string
+              format: uri
+            last:
+              type: string
+              format: uri
+            prev:
+              type: string
+              format: uri
+              nullable: true
+            next:
+              type: string
+              format: uri
+              nullable: true
+        meta:
+          type: object
+          required:
+            - current_page
+            - last_page
+            - per_page
+            - total
+            - path
+            - links
+            - from
+            - to
+          properties:
+            current_page:
+              type: integer
+              minimum: 1
+            last_page:
+              type: integer
+              minimum: 1
+            per_page:
+              type: integer
+              minimum: 1
+            total:
+              type: integer
+              minimum: 0
+            path:
+              type: string
+              format: uri
+            links:
+              type: array
+              items:
+                type: object
+                required:
+                  - url
+                  - label
+                  - active
+                properties:
+                  url:
+                    type: string
+                    format: uri
+                    nullable: true
+                  label:
+                    type: string
+                  active:
+                    type: boolean
+                  page:
+                    type: integer
+                    minimum: 1
+                    nullable: true
+            from:
+              type: integer
+              minimum: 1
+              nullable: true
+            to:
+              type: integer
+              minimum: 1
+              nullable: true
+    IssueSearchItem:
+      type: object
+      required:
+        - id
+        - title
+        - description
+        - category_id
+        - priority
+        - status
+        - reporter_id
+        - assigned_to
+        - department_id
+        - target_hours
+        - resolved_at
+        - location_building
+        - location_floor
+        - location_room
+        - created_at
+        - updated_at
+        - location
+        - category
+        - department
+        - following
+      properties:
+        id:
+          type: integer
+          minimum: 1
+        title:
+          type: string
+        description:
+          type: string
+        category_id:
+          type: integer
+          minimum: 1
+        priority:
+          type: string
+          enum:
+            - high
+            - medium
+            - low
+        status:
+          type: string
+          enum:
+            - submitted
+            - acknowledged
+            - assigned
+            - in_progress
+            - resolved
+            - closed
+        reporter_id:
+          type: integer
+          minimum: 1
+        assigned_to:
+          type: integer
+          minimum: 1
+          nullable: true
+        department_id:
+          type: integer
+          minimum: 1
+          nullable: true
+        target_hours:
+          type: integer
+          minimum: 0
+          nullable: true
+        resolved_at:
+          type: string
+          nullable: true
+          description: Stored resolution timestamp or null.
+          example: '2026-12-20 14:00:00'
+        location_building:
+          type: string
+        location_floor:
+          type: string
+        location_room:
+          type: string
+        created_at:
+          type: string
+          nullable: true
+          format: date-time
+        updated_at:
+          type: string
+          nullable: true
+          format: date-time
+        location:
+          type: string
+          description: Building, floor and room separated by commas.
+        category:
+          type: string
+        department:
+          type: string
+          nullable: true
+        following:
+          type: boolean
+          description: True when the caller has bookmarked this report.
+    IssueAnalyticsSummary:
+      type: object
+      required:
+        - total_issues
+        - open
+        - resolved
+        - in_progress
+        - avg_resolution_hours
+        - measured
+        - eligible
+        - met
+        - sla
+      properties:
+        total_issues:
+          type: integer
+          minimum: 0
+        open:
+          type: integer
+          minimum: 0
+          description: Reports in the first four workflow stages, including in_progress.
+        resolved:
+          type: integer
+          minimum: 0
+          description: Resolved and closed reports combined.
+        in_progress:
+          type: integer
+          minimum: 0
+        avg_resolution_hours:
+          type: number
+          nullable: true
+          minimum: 0
+          description: >-
+            Mean hours to resolution across measured reports, rounded to two decimals. Null with no valid
+            durations.
+        measured:
+          type: integer
+          minimum: 0
+          description: Resolved or closed reports with a nonnegative elapsed time from creation to resolution.
+        eligible:
+          type: integer
+          minimum: 0
+          description: Measured reports with a saved target_hours value at assignment.
+        met:
+          type: integer
+          minimum: 0
+          description: Eligible reports resolved on or before their deadline.
+        sla:
+          type: number
+          minimum: 0
+          maximum: 100
+          nullable: true
+          description: >-
+            Percentage of eligible reports that met their target, rounded to one decimal. Null if none
+            are eligible.
+    IssueDashboard:
+      type: object
+      required:
+        - total
+        - open
+        - resolved
+        - statuses
+        - mean_hours
+        - measured
+        - eligible
+        - met
+        - sla
+        - rating_count
+        - rating
+        - queue
+      properties:
+        total:
+          type: integer
+          minimum: 0
+        open:
+          type: integer
+          minimum: 0
+          description: Reports in the first four workflow stages, including in_progress.
+        resolved:
+          type: integer
+          minimum: 0
+          description: Resolved and closed reports combined.
+        statuses:
+          type: object
+          required:
+            - submitted
+            - acknowledged
+            - assigned
+            - in_progress
+            - resolved
+            - closed
+          properties:
+            submitted:
+              type: integer
+              minimum: 0
+            acknowledged:
+              type: integer
+              minimum: 0
+            assigned:
+              type: integer
+              minimum: 0
+            in_progress:
+              type: integer
+              minimum: 0
+            resolved:
+              type: integer
+              minimum: 0
+            closed:
+              type: integer
+              minimum: 0
+        mean_hours:
+          type: number
+          nullable: true
+          minimum: 0
+          description: >-
+            Mean hours to resolution across measured reports, rounded to two decimals. Null with no valid
+            durations.
+        measured:
+          type: integer
+          minimum: 0
+          description: Resolved or closed reports with a nonnegative elapsed time from creation to resolution.
+        eligible:
+          type: integer
+          minimum: 0
+          description: Measured reports with a saved target_hours value at assignment.
+        met:
+          type: integer
+          minimum: 0
+          description: Eligible reports resolved on or before their deadline.
+        sla:
+          type: number
+          minimum: 0
+          maximum: 100
+          nullable: true
+          description: >-
+            Percentage of eligible reports that met their target, rounded to one decimal. Null if none
+            are eligible.
+        rating_count:
+          type: integer
+          minimum: 0
+        rating:
+          type: number
+          nullable: true
+          description: Mean feedback rating rounded to two decimals. Null when no ratings exist.
+        queue:
+          type: array
+          items:
+            type: object
+            required:
+              - id
+              - title
+              - priority
+              - status
+              - location_building
+              - location_room
+            properties:
+              id:
+                type: integer
+                minimum: 1
+              title:
+                type: string
+              priority:
+                type: string
+                enum:
+                  - high
+                  - medium
+                  - low
+              status:
+                type: string
+                enum:
+                  - submitted
+                  - acknowledged
+                  - assigned
+                  - in_progress
+              location_building:
+                type: string
+              location_room:
+                type: string
+          maxItems: 8
+          description: Active reports, highest priority first then oldest first, with ID ascending to break ties.
+        categories:
+          type: array
+          items:
+            type: object
+            required:
+              - id
+              - label
+              - qty
+            properties:
+              id:
+                type: integer
+                minimum: 1
+              label:
+                type: string
+              qty:
+                type: integer
+                minimum: 1
+          description: Admins only. Matching categories by descending quantity then label.
+        buildings:
+          type: array
+          items:
+            type: object
+            required:
+              - label
+              - qty
+            properties:
+              label:
+                type: string
+              qty:
+                type: integer
+                minimum: 1
+          description: Admins only. Matching buildings by descending quantity then label.
+    NewReport:
+      type: object
+      required:
+        - title
+        - description
+        - category_id
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 100
+        description:
+          type: string
+          minLength: 1
+          maxLength: 5000
+        category_id:
+          type: integer
+          minimum: 1
+          description: ID of an active category.
+        priority:
+          type: string
+          enum:
+            - low
+            - medium
+            - high
+          description: Defaults to the category priority on creation.
+        location_building:
+          type: string
+          minLength: 1
+          maxLength: 255
+        location_floor:
+          type: string
+          minLength: 1
+          maxLength: 255
+        location_room:
+          type: string
+          minLength: 1
+          maxLength: 255
+        location:
+          type: string
+          description: >-
+            Alternative three-part location. Explicit building, floor and room fields override the
+            corresponding parts.
+          example: Library, Ground, Desk 3
+          pattern: ^[^,]+,[^,]+,.+$
+      anyOf:
+        - required:
+            - location_building
+            - location_floor
+            - location_room
+        - required:
+            - location
+      description: >-
+        Supply all three location fields or a comma-separated location. Omit reporter_id, assigned_to and
+        status.
+    ReportEdits:
+      type: object
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 100
+        description:
+          type: string
+          minLength: 1
+          maxLength: 5000
+        category_id:
+          type: integer
+          minimum: 1
+          description: ID of an active category.
+        priority:
+          type: string
+          enum:
+            - low
+            - medium
+            - high
+          description: Defaults to the category priority on creation.
+        location_building:
+          type: string
+          minLength: 1
+          maxLength: 255
+        location_floor:
+          type: string
+          minLength: 1
+          maxLength: 255
+        location_room:
+          type: string
+          minLength: 1
+          maxLength: 255
+        location:
+          type: string
+          description: >-
+            Alternative three-part location. Explicit building, floor and room fields override the
+            corresponding parts.
+          example: Library, Ground, Desk 3
+          pattern: ^[^,]+,[^,]+,.+$
+      minProperties: 1
+      additionalProperties: false
+      description: Submit at least one editable field. No photo, ownership, assignment or status changes.
+    ReportRecord:
+      type: object
+      required:
+        - id
+        - title
+        - description
+        - category_id
+        - priority
+        - location_building
+        - location_floor
+        - location_room
+        - status
+        - reporter_id
+        - assigned_to
+        - department_id
+        - target_hours
+        - resolved_at
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: integer
+          minimum: 1
+        title:
+          type: string
+          minLength: 1
+          maxLength: 100
+        description:
+          type: string
+          minLength: 1
+          maxLength: 5000
+        category_id:
+          description: A submitted form value can remain a digit string until reload.
+          oneOf:
+            - type: integer
+              minimum: 1
+            - type: string
+              pattern: ^[0-9]+$
+        priority:
+          type: string
+          enum:
+            - low
+            - medium
+            - high
+          description: Defaults to the category priority on creation.
+        location_building:
+          type: string
+          minLength: 1
+          maxLength: 255
+        location_floor:
+          type: string
+          minLength: 1
+          maxLength: 255
+        location_room:
+          type: string
+          minLength: 1
+          maxLength: 255
+        status:
+          type: string
+          enum:
+            - submitted
+            - acknowledged
+            - assigned
+            - in_progress
+            - resolved
+            - closed
+        reporter_id:
+          type: integer
+          minimum: 1
+        assigned_to:
+          type: integer
+          minimum: 1
+          nullable: true
+        department_id:
+          type: integer
+          minimum: 1
+          nullable: true
+        target_hours:
+          type: integer
+          minimum: 0
+          nullable: true
+          description: Department SLA hours captured at assignment.
+        resolved_at:
+          type: string
+          nullable: true
+          description: Resolution timestamp. A database read can return a SQL timestamp without a timezone suffix.
+        created_at:
+          type: string
+          format: date-time
+          nullable: true
+        updated_at:
+          type: string
+          format: date-time
+          nullable: true
+    ReportEvent:
+      type: object
+      required:
+        - id
+        - old_status
+        - new_status
+        - created_at
+      properties:
+        id:
+          type: integer
+          minimum: 1
+        old_status:
+          type: string
+          enum:
+            - submitted
+            - acknowledged
+            - assigned
+            - in_progress
+            - resolved
+            - closed
+            - null
+          nullable: true
+        new_status:
+          type: string
+          enum:
+            - submitted
+            - acknowledged
+            - assigned
+            - in_progress
+            - resolved
+            - closed
+        created_at:
+          type: string
+          format: date-time
+        changed_by:
+          type: integer
+          minimum: 1
+        note:
+          type: string
+          nullable: true
+      description: Students receive neither changed_by nor note. The initial entry has no previous status.
+    CreatedReport:
+      allOf:
+        - $ref: '#/components/schemas/ReportRecord'
+        - type: object
+          required:
+            - attachments
+          properties:
+            attachments:
+              type: array
+              items:
+                type: object
+                required:
+                  - id
+                  - url
+                properties:
+                  id:
+                    type: integer
+                    minimum: 1
+                  url:
+                    type: string
+                    description: Relative download URL valid for ten minutes. Keep the query string intact.
+    ReportDetail:
+      allOf:
+        - $ref: '#/components/schemas/ReportRecord'
+        - type: object
+          required:
+            - attachments
+            - history
+          properties:
+            attachments:
+              type: array
+              items:
+                type: object
+                required:
+                  - id
+                  - url
+                properties:
+                  id:
+                    type: integer
+                    minimum: 1
+                  url:
+                    type: string
+                    description: Relative download URL valid for ten minutes. Keep the query string intact.
+            history:
+              type: array
+              items:
+                $ref: '#/components/schemas/ReportEvent'
+    TransitionResult:
+      allOf:
+        - $ref: '#/components/schemas/ReportRecord'
+        - type: object
+          required:
+            - history
+          properties:
+            history:
+              type: array
+              items:
+                $ref: '#/components/schemas/ReportEvent'
+    ReportTransition:
+      oneOf:
+        - type: object
+          required:
+            - status
+          properties:
+            status:
+              type: string
+              enum:
+                - acknowledged
+                - in_progress
+                - resolved
+                - closed
+            note:
+              type: string
+              nullable: true
+              maxLength: 1000
+              description: Internal note hidden from students.
+          additionalProperties: false
+        - type: object
+          required:
+            - status
+            - department_id
+            - assigned_to
+          properties:
+            status:
+              type: string
+              enum:
+                - assigned
+            department_id:
+              type: integer
+              minimum: 1
+            assigned_to:
+              type: integer
+              minimum: 1
+              description: Active staff member in the selected department.
+            note:
+              type: string
+              nullable: true
+              maxLength: 1000
+              description: Internal note hidden from students.
+          additionalProperties: false
+    NewIssueComment:
+      type: object
+      required:
+        - body
+      properties:
+        body:
+          type: string
+          minLength: 1
+          maxLength: 3000
+        is_internal:
+          type: boolean
+          default: false
+        parent_id:
+          type: integer
+          minimum: 1
+          nullable: true
+          description: Optional parent in the same issue and visibility group.
+      additionalProperties: false
+    IssueCommentRecord:
+      type: object
+      required:
+        - id
+        - issue_id
+        - user_id
+        - body
+        - created_at
+        - updated_at
+        - author
+        - is_internal
+        - parent_id
+      properties:
+        id:
+          type: integer
+          minimum: 1
+        issue_id:
+          type: integer
+          minimum: 1
+        user_id:
+          type: integer
+          minimum: 1
+        body:
+          type: string
+          minLength: 1
+          maxLength: 3000
+        created_at:
+          type: string
+          format: date-time
+          nullable: true
+        updated_at:
+          type: string
+          format: date-time
+          nullable: true
+        author:
+          type: object
+          required:
+            - id
+            - name
+            - role
+          properties:
+            id:
+              type: integer
+              minimum: 1
+            name:
+              type: string
+            role:
+              type: string
+              enum:
+                - student
+                - staff
+                - admin
+        is_internal:
+          type: boolean
+        parent_id:
+          type: integer
+          minimum: 1
+          nullable: true
+    IssueCommentPage:
+      type: object
+      required:
+        - data
+        - links
+        - meta
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/IssueCommentRecord'
+        links:
+          type: object
+          required:
+            - first
+            - last
+            - prev
+            - next
+          properties:
+            first:
+              type: string
+            last:
+              type: string
+            prev:
+              type: string
+              nullable: true
+            next:
+              type: string
+              nullable: true
+        meta:
+          type: object
+          required:
+            - current_page
+            - from
+            - last_page
+            - path
+            - per_page
+            - to
+            - total
+            - links
+          properties:
+            current_page:
+              type: integer
+              minimum: 1
+            from:
+              type: integer
+              minimum: 1
+              nullable: true
+            last_page:
+              type: integer
+              minimum: 1
+            path:
+              type: string
+            per_page:
+              type: integer
+              enum:
+                - 20
+            to:
+              type: integer
+              minimum: 1
+              nullable: true
+            total:
+              type: integer
+              minimum: 0
+            links:
+              type: array
+              items:
+                type: object
+                required:
+                  - url
+                  - label
+                  - active
+                properties:
+                  url:
+                    type: string
+                    nullable: true
+                  label:
+                    type: string
+                  active:
+                    type: boolean

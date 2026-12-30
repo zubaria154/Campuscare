@@ -1,0 +1,26 @@
+name: Database and API handoff
+on:
+  push:
+    branches: [docs/paul-database-api-handoff]
+    paths-ignore: ['docs/paul/*.md']
+permissions:
+  contents: read
+jobs:
+  acceptance:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install the locked backend
+        run: |
+          composer install --no-interaction --prefer-dist --no-progress
+          composer check-platform-reqs
+      - name: Exercise the API and verify the OpenAPI contract on an empty MySQL 8.4 instance
+        run: bash docs/paul/verify.sh
+      - name: Run the database suite and recovery drill in a second disposable MySQL instance
+        run: bash scripts/test-week5.sh
