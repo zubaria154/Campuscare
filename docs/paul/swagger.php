@@ -55,7 +55,12 @@ if ($path !== '/') {
         if (new URL(request.url, location.href).origin !== location.origin) {
           throw new Error('This preview only calls the local CampusCare server.');
         }
-        request.headers.Accept = 'application/json';
+        // Swagger can supply a lower-case accept key. Keep only one JSON preference.
+        for (const key of Object.keys(request.headers)) {
+          if (key.toLowerCase() === 'accept') delete request.headers[key];
+        }
+        request.headers.accept = 'application/json';
+        request.headers['X-Requested-With'] = 'XMLHttpRequest';
         return request;
       }
     });

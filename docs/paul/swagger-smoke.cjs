@@ -30,9 +30,11 @@ async function smoke() {
         page.waitForResponse(r => r.url().split('?')[0] === base + '/api/v1/' + route),
         op.getByRole('button', {name: 'Execute', exact: true}).click()
       ]);
+      const accept = response.request().headers().accept;
+      console.log('Swagger UI GET /' + route + ' returned ' + response.status() + ' for ' + accept);
+      assert.equal(accept, 'application/json');
       assert.equal(response.status(), status);
       assert.ok(valid(await response.json()), route + ' returned unexpected data');
-      console.log('Swagger UI GET /' + route + ' returned ' + status);
     }
   } finally {
     await browser.close();

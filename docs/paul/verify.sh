@@ -73,7 +73,13 @@ kill -0 "$server"
 (
   unset APP_KEY DB_PASSWORD
   export NODE_PATH="$work/node_modules"
-  if [[ ${CHECK_SWAGGER_UI:-0} == 1 ]]; then node docs/paul/swagger-smoke.cjs; fi
+  if [[ ${CHECK_SWAGGER_UI:-0} == 1 ]]; then
+    if ! node docs/paul/swagger-smoke.cjs; then
+      # Only the three unauthenticated reads have run. Print exception classes, never raw logs.
+      grep -Eo '[[:alnum:]_]+(Exception|Error)' "$work/http.log" | sort -u | head || true
+      exit 1
+    fi
+  fi
   CAMPUSCARE_DEMO_PASSWORD="$demo" node docs/paul/contract.cjs "$work"
 )
 php docs/paul/check-data.php after
