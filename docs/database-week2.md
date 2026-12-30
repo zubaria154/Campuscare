@@ -59,4 +59,6 @@ Run the following from the repository root with Docker, OpenSSL, PHP with PDO My
 )
 ```
 
-The [verifier](../scripts/verify-mysql84.php) requires an empty `campuscare_w2_test` schema and a dedicated non-root account. It checks assignment backfill and session defaults, installs all five migrations from scratch, verifies InnoDB tables, delete rules and 15 indexes, seeds twice, exercises full-text search and rolls back. It then runs PHPUnit on the same MySQL server without the SQLite bootstrap, checks the migration ledger and returns the test schema to its empty state on success.
+The [verifier](../scripts/verify-mysql84.php) requires an empty `campuscare_w2_test` schema and a dedicated non-root account. It checks assignment backfill and session defaults, installs the migrations from scratch and verifies InnoDB tables, delete rules and expected indexes. It seeds twice, exercises full-text search and rolls back. It then runs PHPUnit on the same MySQL server without the SQLite bootstrap, checks the migration ledger and returns the test schema to its empty state on success.
+
+On the [Week 5 branch](database-week5.md), the verifier also checks a sixth migration, two queue indexes and their MySQL execution plans.
