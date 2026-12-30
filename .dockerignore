@@ -16,3 +16,5 @@ frontend
 docs
 bootstrap/cache/*.php
 storage/framework/views/*.php
+/storage/backups/
+/storage/framework/testing/
