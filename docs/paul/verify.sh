@@ -21,8 +21,15 @@ export LARAVEL_STORAGE_PATH="$work/storage" SESSION_DRIVER=file CACHE_STORE=file
 mkdir -p "$LARAVEL_STORAGE_PATH"/{app/private/reports,framework/views,framework/sessions,framework/cache/data,logs}
 unset DB_URL DB_SOCKET APP_CONFIG_CACHE APP_ROUTES_CACHE CAMPUSCARE_DEMO_PASSWORD
 php -r '$s = @stream_socket_server("tcp://127.0.0.1:8184"); if (!$s) {fwrite(STDERR, "Port 8184 unavailable. Stop the local demo first.\n"); exit(1);}'
+router=public/index.php
+extra=()
+if [[ ${CHECK_SWAGGER_UI:-0} == 1 ]]; then
+  router=docs/paul/swagger.php
+  extra=(swagger-ui-dist@5.36.0 playwright-core@1.66.1)
+  export SWAGGER_UI_DIST="$work/node_modules/swagger-ui-dist"
+fi
 npm install --prefix "$work" --no-save --no-audit --no-fund --ignore-scripts \
-  newman@6.2.3 @apidevtools/swagger-parser@12.1.0 ajv@8.21.0 ajv-formats@3.0.1
+  newman@6.2.3 @apidevtools/swagger-parser@12.1.0 ajv@8.21.0 ajv-formats@3.0.1 ${extra[@]+"${extra[@]}"}
 export APP_KEY="base64:$(openssl rand -base64 32)"
 if [[ ${1:-} == --sqlite ]]; then
   export DB_CONNECTION=sqlite DB_DATABASE="$work/test.sqlite"
@@ -56,7 +63,7 @@ demo=$(openssl rand -hex 20)
 CAMPUSCARE_DEMO_PASSWORD="$demo" php artisan db:seed --class=CampusDemoSeeder --no-interaction
 php docs/paul/check-data.php seeded
 php artisan route:list --path=api/v1 --json > "$work/routes.json"
-php -d variables_order=EGPCS -S 127.0.0.1:8184 -t public public/index.php >"$work/http.log" 2>&1 &
+php -d variables_order=EGPCS -S 127.0.0.1:8184 -t public "$router" >"$work/http.log" 2>&1 &
 server=$!
 sleep 1
 curl -fsS --retry 5 --retry-connrefused --retry-delay 1 "$APP_URL/api/v1/health"
@@ -65,6 +72,8 @@ kill -0 "$server"
 # Pass only a temporary classroom password to the runner. No report containing tokens is saved.
 (
   unset APP_KEY DB_PASSWORD
-  CAMPUSCARE_DEMO_PASSWORD="$demo" NODE_PATH="$work/node_modules" node docs/paul/contract.cjs "$work"
+  export NODE_PATH="$work/node_modules"
+  if [[ ${CHECK_SWAGGER_UI:-0} == 1 ]]; then node docs/paul/swagger-smoke.cjs; fi
+  CAMPUSCARE_DEMO_PASSWORD="$demo" node docs/paul/contract.cjs "$work"
 )
 php docs/paul/check-data.php after

@@ -10,10 +10,10 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
       - name: Install the locked backend
@@ -21,6 +21,6 @@ jobs:
           composer install --no-interaction --prefer-dist --no-progress
           composer check-platform-reqs
       - name: Exercise the API and verify the OpenAPI contract on an empty MySQL 8.4 instance
-        run: bash docs/paul/verify.sh
+        run: CHECK_SWAGGER_UI=1 bash docs/paul/verify.sh
       - name: Run the database suite and recovery drill in a second disposable MySQL instance
         run: bash scripts/test-week5.sh
