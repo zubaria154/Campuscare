@@ -17,6 +17,12 @@ Use the group API at `/api/v1` with an active account, a Sanctum bearer token an
 
 The existing `GET /issues/{issue}` response now includes `history`. Each entry has `id`, `old_status`, `new_status` and `created_at`. Only staff with access and admins receive `changed_by` and `note`. The separate history endpoint applies the same rules.
 
+## Editing report details
+
+Admins can edit any visible issue. Reporters can edit their own unassigned issues in the submitted or acknowledged stage. Use `PATCH /issues/{issue}` or `PUT /issues/{issue}`. Both accept partial edits and return the updated report. Use the status endpoint for workflow changes.
+
+Each change writes one `issue.updated` entry to `audit_logs` in the same transaction. The actor comes from the authenticated account. The details contain `issue_id`, the current `status` and the names of changed `fields`. Field values and automatic timestamps are excluded. Unchanged retries and rejected edits produce no entry. An audit write failure rolls back the edit. Editing details leaves the status timeline unchanged.
+
 ## Status updates
 
 Send one step per request. The general issue edit route excludes workflow fields. A new report begins at `submitted`. The list filter `?status=open` is an alias for `submitted`.
@@ -60,7 +66,7 @@ Install the locked dependencies in a local checkout and run the tests with a fre
 ```sh
 composer install
 export APP_KEY="base64:$(openssl rand -base64 32)"
-php artisan test --filter='IssueWorkflowTest|IssueCommentTest'
+php artisan test --filter='IssueWorkflowTest|IssueCommentTest|IssueEditAuditTest'
 php artisan test
 ```
 
