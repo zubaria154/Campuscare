@@ -1,7 +1,7 @@
 name: Week 5 database on MySQL 8.4
 on:
   push:
-    branches: [feature/database-week5]
+    branches: [feature/database-week5, fix/issue-edit-audit-active-queue]
     paths-ignore: ['docs/**']
 permissions:
   contents: read
