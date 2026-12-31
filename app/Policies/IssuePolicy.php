@@ -2,6 +2,7 @@
 
 namespace App\Policies;
 
+use App\Enums\IssueStatus;
 use App\Models\Issue;
 use App\Models\User;
 
@@ -27,6 +28,17 @@ class IssuePolicy
         return $user->role === 'admin' || ($user->role === 'student'
             && $this->view($user, $issue) && $issue->assigned_to === null
             && in_array($issue->status, ['submitted', 'acknowledged'], true));
+    }
+
+    public function transition(User $user, Issue $issue, IssueStatus $next): bool
+    {
+        if ($user->role === 'admin') {
+            return true;
+        }
+
+        return $user->role === 'staff' && $this->view($user, $issue)
+            && $issue->department_id !== null && $user->department_id === $issue->department_id
+            && in_array($next, [IssueStatus::InProgress, IssueStatus::Resolved], true);
     }
 
     public function delete(User $user, Issue $issue): bool
