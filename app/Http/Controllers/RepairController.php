@@ -91,7 +91,7 @@ class RepairController
         Gate::authorize('view', $issue);
         $data = $request->validate(['body' => 'required|string|max:3000', 'is_internal' => 'sometimes|boolean', 'parent_id' => 'nullable|integer|min:1']);
         $internal = $request->boolean('is_internal');
-        abort_if($internal && $request->user()->role === 'student', 403);
+        abort_if($internal && $request->user()->role === 'student', 403, 'Only staff and administrators can write internal notes.');
         return DB::transaction(function () use ($issue, $request, $data, $internal) {
             $row = Issue::lockForUpdate()->findOrFail($issue->id);
             Gate::authorize('view', $row);

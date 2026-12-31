@@ -2,58 +2,63 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\IssueStatus;
 use App\Models\Issue;
 use App\Services\ReportUpdates;
+use App\Support\IssueQueue;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 
 class DashboardController
 {
-    public function index(Request $request)
+    public function summary(Request $request): array
     {
-        $user = $request->user();
-        abort_unless(in_array($user->role, ['admin', 'staff'], true), 403);
-        $input = $request->validate(['days' => 'sometimes|integer|in:0,7,30,90']);
-        $days = (int) ($input['days'] ?? 0);
-        $base = Issue::query();
-        if ($user->role === 'staff') {
-            $base->where('assigned_to', $user->id);
-        }
-        if ($days) {
-            $base->where('issues.created_at', '>=', today()->subDays($days - 1));
-        }
-        $counts = (clone $base)->selectRaw('status, COUNT(*) as qty')->groupBy('status')->pluck('qty', 'status');
-        $resolved = ($counts['resolved'] ?? 0) + ($counts['closed'] ?? 0);
-        $seconds = DB::getDriverName() === 'sqlite'
-            ? "(strftime('%s',resolved_at) - strftime('%s',created_at))"
-            : 'TIMESTAMPDIFF(SECOND, created_at, resolved_at)';
-        $time = (clone $base)->whereIn('status', ['resolved', 'closed'])->whereColumn('resolved_at', '>=', 'created_at')
-            ->selectRaw("COUNT(*) as measured, AVG($seconds) as duration, COUNT(target_hours) as eligible,
-                SUM(CASE WHEN $seconds <= target_hours * 3600 THEN 1 ELSE 0 END) as met")->first();
-        $reviews = DB::table('feedback')->whereIn('issue_id', (clone $base)->select('id'))
-            ->selectRaw('COUNT(*) as qty, AVG(rating) as average')->first();
-        $queue = (clone $base)->whereNotIn('status', ['resolved','closed'])
-            ->orderByRaw("CASE priority WHEN 'high' THEN 1 WHEN 'medium' THEN 2 ELSE 3 END")
-            ->orderBy('created_at')->orderBy('id')->limit(8)
-            ->get(['id','title','priority','status','location_building','location_room']);
-        $result = [
-            'total' => $counts->sum(), 'open' => $counts->sum() - $resolved, 'resolved' => $resolved,
-            'statuses' => $counts, 'queue' => $queue,
-            'measured' => (int) $time->measured,
-            'mean_hours' => $time->measured ? round($time->duration / 3600, 2) : null,
-            'eligible' => (int) $time->eligible, 'met' => (int) $time->met,
-            'sla' => $time->eligible ? round(100 * $time->met / $time->eligible, 1) : null,
-            'rating_count' => (int) $reviews->qty, 'rating' => $reviews->qty ? round($reviews->average, 2) : null,
+        $metrics = $this->metrics($this->issues($request));
+
+        // Preserve the group API names alongside the dashboard's reporting conventions.
+        return [
+            'total_issues' => $metrics['total'],
+            'open' => $metrics['open'],
+            'in_progress' => $metrics['statuses']['in_progress'],
+            'resolved' => $metrics['resolved'],
+            'measured' => $metrics['measured'],
+            'avg_resolution_hours' => $metrics['mean_hours'],
+            'eligible' => $metrics['eligible'],
+            'met' => $metrics['met'],
+            'sla' => $metrics['sla'],
         ];
-        if ($user->role === 'admin') {
-            $result['categories'] = (clone $base)->join('categories', 'categories.id', '=', 'issues.category_id')
-                ->selectRaw('categories.name as label, issues.category_id as id, COUNT(*) as qty')
-                ->groupBy('categories.name', 'issues.category_id')->orderByDesc('qty')->get();
-            $result['buildings'] = (clone $base)->selectRaw('location_building as label, COUNT(*) as qty')
-                ->groupBy('location_building')->orderByDesc('qty')->get();
+    }
+
+    public function byCategory(Request $request): array
+    {
+        return $this->categories($this->issues($request))
+            ->map(fn ($row) => ['category' => $row->label, 'count' => (int) $row->qty])->all();
+    }
+
+    public function index(Request $request): array
+    {
+        $issues = $this->issues($request, allowStaff: true);
+        $metrics = $this->metrics(clone $issues);
+        $ratings = DB::table('feedback')->whereIn('issue_id', (clone $issues)->select('id'))
+            ->selectRaw('COUNT(*) AS qty, AVG(rating) AS average')->first();
+
+        $metrics['rating_count'] = (int) $ratings->qty;
+        $metrics['rating'] = $ratings->qty ? round((float) $ratings->average, 2) : null;
+        $active = (clone $issues)->whereNotIn('status', IssueStatus::FINISHED);
+        $metrics['queue'] = IssueQueue::byPriority($active)->limit(8)->toBase()
+            ->get(['id', 'title', 'priority', 'status', 'location_building', 'location_room']);
+
+        if ($request->user()->role === 'admin') {
+            $metrics['categories'] = $this->categories(clone $issues);
+            $metrics['buildings'] = $issues->selectRaw('location_building AS label, COUNT(*) AS qty')
+                ->groupBy('location_building')->orderByDesc('qty')->orderBy('location_building')
+                ->toBase()->get();
         }
-        return $result;
+
+        return $metrics;
     }
 
     public function rate(Request $request, Issue $issue)
@@ -70,5 +75,68 @@ class DashboardController
             ReportUpdates::record($row, $user->id, 'feedback');
             return response()->json(['data' => $review->only(['rating','comment'])], 201);
         });
+    }
+
+    private function issues(Request $request, bool $allowStaff = false): Builder
+    {
+        $user = $request->user();
+        abort_unless($user->role === 'admin' || ($allowStaff && $user->role === 'staff'), 403, 'Not authorised to view these metrics.');
+        $filters = $request->validate(IssueQueue::FILTER_RULES);
+
+        // Scope before every count, review aggregate and queue query, including subqueries.
+        $issues = Issue::query();
+        if ($user->role === 'staff') {
+            $issues->where('issues.assigned_to', $user->id);
+        }
+        IssueQueue::filter($issues, $filters);
+
+        return $issues;
+    }
+
+    private function categories(Builder $issues): Collection
+    {
+        return $issues->join('categories', 'categories.id', '=', 'issues.category_id')
+            ->selectRaw('issues.category_id AS id, categories.name AS label, COUNT(*) AS qty')
+            ->groupBy('issues.category_id', 'categories.name')
+            ->orderByDesc('qty')->orderBy('categories.name')->toBase()->get();
+    }
+
+    private function metrics(Builder $issues): array
+    {
+        $seconds = DB::getDriverName() === 'sqlite'
+            ? "strftime('%s', resolved_at) - strftime('%s', created_at)"
+            : 'TIMESTAMPDIFF(SECOND, created_at, resolved_at)';
+
+        // A missing duration excludes a repair from timing metrics, never from its status count.
+        $timings = $issues->select('status', 'target_hours')
+            ->selectRaw("CASE WHEN status IN (?, ?) AND resolved_at >= created_at
+                THEN $seconds END AS duration", IssueStatus::FINISHED);
+        $rows = DB::query()->fromSub($timings, 'timings')->groupBy('status')->selectRaw("
+            status, COUNT(*) AS qty, COUNT(duration) AS measured, SUM(duration) AS seconds_total,
+            COUNT(CASE WHEN duration IS NOT NULL THEN target_hours END) AS eligible,
+            COUNT(CASE WHEN duration <= target_hours * 3600 THEN 1 END) AS met
+        ")->get();
+
+        $statuses = array_fill_keys(array_column(IssueStatus::cases(), 'value'), 0);
+        foreach ($rows as $row) {
+            $statuses[$row->status] = (int) $row->qty;
+        }
+        $total = array_sum($statuses);
+        $resolved = array_sum(array_map(fn ($status) => $statuses[$status], IssueStatus::FINISHED));
+        $measured = $rows->sum('measured');
+        $eligible = $rows->sum('eligible');
+        $met = $rows->sum('met');
+
+        return [
+            'total' => $total,
+            'open' => $total - $resolved,
+            'resolved' => $resolved,
+            'statuses' => $statuses,
+            'measured' => $measured,
+            'mean_hours' => $measured ? round($rows->sum('seconds_total') / $measured / 3600, 2) : null,
+            'eligible' => $eligible,
+            'met' => $met,
+            'sla' => $eligible ? round(100 * $met / $eligible, 1) : null,
+        ];
     }
 }

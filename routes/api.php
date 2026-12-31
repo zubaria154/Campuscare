@@ -8,18 +8,23 @@ use App\Http\Controllers\DirectoryController;
 use App\Http\Controllers\RepairController;
 use App\Http\Controllers\AccountController;
 use App\Http\Controllers\IssueController;
+use App\Http\Resources\IssueHistoryResource;
 use App\Http\Resources\IssueResource;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->middleware('throttle:api')->group(function () {
+    Route::get('/health', fn () => response()->json(['status' => 'ok']));
+
     Route::middleware(['auth:sanctum', \App\Http\Middleware\ActiveAccount::class])->group(function () {
         Route::post('/live-ticket', [InboxController::class, 'ticket']);
         Route::get('/notifications', [InboxController::class, 'index']);
         Route::patch('/notifications/{id}', [InboxController::class, 'read'])->where('id', 'all|[a-f0-9-]{36}');
         Route::put('/issues/{issue}/follow', [InboxController::class, 'follow'])->whereNumber('issue');
         Route::get('/dashboard', [DashboardController::class, 'index']);
+        Route::get('/analytics/summary', [DashboardController::class, 'summary']);
+        Route::get('/analytics/by-category', [DashboardController::class, 'byCategory']);
         Route::post('/issues/{issue}/feedback', [DashboardController::class, 'rate'])->whereNumber('issue');
         Route::get('/me', [AccountController::class, 'show']);
         Route::patch('/me', [AccountController::class, 'update']);
@@ -39,11 +44,16 @@ Route::prefix('v1')->middleware('throttle:api')->group(function () {
             Route::delete('/{kind}/{id}', [DirectoryController::class, 'remove'])->whereIn('kind', ['categories', 'departments'])->whereNumber('id');
         });
         Route::patch('/issues/{issue}/status', [RepairController::class, 'transition'])->whereNumber('issue');
+        Route::get('/issues/{issue}/history', function (Issue $issue) {
+            Gate::authorize('view', $issue);
+            return IssueHistoryResource::collection($issue->history()->orderBy('id')->get());
+        })->whereNumber('issue');
         Route::get('/issues/{issue}/comments', [RepairController::class, 'comments'])->whereNumber('issue');
         Route::post('/issues/{issue}/comments', [RepairController::class, 'postComment'])->whereNumber('issue');
         Route::delete('/issues/{issue}/comments/{comment}', [RepairController::class, 'moderate'])->whereNumber(['issue', 'comment']);
         Route::get("/issues", \App\Http\Controllers\ListIssuesController::class);
         Route::post('/issues', [IssueController::class, 'store']);
+        Route::patch('/issues/{issue}', [IssueController::class, 'update'])->whereNumber('issue');
         Route::put('/issues/{issue}', [IssueController::class, 'update'])->whereNumber('issue');
         Route::delete('/issues/{issue}', [IssueController::class, 'destroy'])->whereNumber('issue');
         Route::get('/issues/{issue}/photos/{attachment}', [IssueController::class, 'photo'])
