@@ -17,4 +17,7 @@ storage/app/private/
 *.log
 coverage/
 .DS_Store
-backups/
+
+.phpunit.cache/
+.phpunit.result.cache
+/bootstrap/cache/*.php
