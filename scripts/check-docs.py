@@ -26,8 +26,8 @@ documented = {
     (v, canonical(p)) for p, row in spec["paths"].items() for v in row if v in verbs
 }
 assert documented == declared, documented ^ declared
-assert len(declared) == 37
-print("Matched 37 HTTP methods and paths. Response contracts require separate tests.")
+assert len(declared) == 42
+print(f"Matched {len(declared)} HTTP methods and paths. Response contracts require separate tests.")
 
 for file in [root / "README.md", *(root / "docs").glob("*.md")]:
     for link in re.findall(r"\]\(([^)]+)\)", file.read_text()):

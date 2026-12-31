@@ -1,0 +1,3070 @@
+{
+  "info": {
+    "name": "CampusCare | Session API integration",
+    "description": "Local disposable demo only. Set demoPassword privately, place probe.png in the working directory and run in order. Uses the session cookie jar, CSRF and no stored credentials. See docs/paul/testing.md.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "origin",
+      "value": "http://127.0.0.1:8184"
+    }
+  ],
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "if (pm.variables.get('origin') !== 'http://127.0.0.1:8184' || !pm.environment.get('demoPassword')) throw new Error('Use a disposable local demo and a private password');",
+          "if (pm.request.method !== 'GET') {",
+          "  const xsrf = pm.variables.get('xsrf');",
+          "  if (!xsrf) throw new Error('Run in collection order with cookies enabled');",
+          "  pm.request.headers.upsert({key:'X-XSRF-TOKEN',value:decodeURIComponent(xsrf)});",
+          "}"
+        ]
+      }
+    },
+    {
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "const token = pm.response.headers.all().find(h => h.key.toLowerCase() === 'set-cookie' && h.value.startsWith('XSRF-TOKEN='));",
+          "if (token) pm.variables.set('xsrf', token.value.slice('XSRF-TOKEN='.length).split(';')[0]);"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "Public health",
+      "request": {
+        "url": "{{origin}}/api/v1/health",
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "Referer",
+            "value": "{{origin}}/"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('JSON response', () => pm.response.to.be.json);",
+              "const body = pm.response.json();",
+              "pm.test(\"Response matches the workflow\", () => pm.expect(body.status === 'ok').to.be.true);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Guest cannot view reports",
+      "request": {
+        "url": "{{origin}}/api/v1/issues",
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "Referer",
+            "value": "{{origin}}/"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 401', () => pm.response.to.have.status(401));",
+              "pm.test('JSON response', () => pm.response.to.be.json);",
+              "const body = pm.response.json();"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Start CSRF session",
+      "request": {
+        "url": "{{origin}}/sanctum/csrf-cookie",
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "Referer",
+            "value": "{{origin}}/"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 204', () => pm.response.to.have.status(204));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Register pending account",
+      "request": {
+        "url": "{{origin}}/api/v1/register",
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "Referer",
+            "value": "{{origin}}/"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Test Reviewer\",\n  \"email\": \"integration@example.org\",\n  \"password\": \"{{demoPassword}}\",\n  \"password_confirmation\": \"{{demoPassword}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+              "pm.test('JSON response', () => pm.response.to.be.json);",
+              "const body = pm.response.json();",
+              "pm.test(\"Response matches the workflow\", () => pm.expect(body.status === 'pending' && !body.token).to.be.true);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Sign in as aina",
+      "request": {
+        "url": "{{origin}}/api/v1/login",
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "Referer",
+            "value": "{{origin}}/"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"aina@demo.campuscare.test\",\n  \"password\": \"{{demoPassword}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 204', () => pm.response.to.have.status(204));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Read profile",
+      "request": {
+        "url": "{{origin}}/api/v1/me",
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "Referer",
+            "value": "{{origin}}/"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('JSON response', () => pm.response.to.be.json);",
+              "const body = pm.response.json();",
+              "pm.test(\"Response matches the workflow\", () => pm.expect(body.role === 'student' && !body.password).to.be.true);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Update own phone",
+      "request": {
+        "url": "{{origin}}/api/v1/me",
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "Referer",
+            "value": "{{origin}}/"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Aina Lim\",\n  \"email\": \"aina@demo.campuscare.test\",\n  \"phone\": \"+60123456789\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('JSON response', () => pm.response.to.be.json);",
+              "const body = pm.response.json();",
+              "pm.test(\"Response matches the workflow\", () => pm.expect(body.phone === '+60123456789').to.be.true);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Get student categories",
+      "request": {
+        "url": "{{origin}}/api/v1/categories",
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "Referer",
+            "value": "{{origin}}/"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('JSON response', () => pm.response.to.be.json);",
+              "const body = pm.response.json();",
+              "pm.test(\"Response matches the workflow\", () => pm.expect(body.length === 7).to.be.true);",
+              "pm.variables.set('cat', body[0].id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "List departments after sign-in",
+      "request": {
+        "url": "{{origin}}/api/v1/departments",
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "Referer",
+            "value": "{{origin}}/"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('JSON response', () => pm.response.to.be.json);",
+              "const body = pm.response.json();",
+              "pm.test(\"Response matches the workflow\", () => pm.expect(body.length === 2).to.be.true);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Student cannot use analytics",
+      "request": {
+        "url": "{{origin}}/api/v1/analytics/summary",
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "Referer",
+            "value": "{{origin}}/"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 403', () => pm.response.to.have.status(403));",
+              "pm.test('JSON response', () => pm.response.to.be.json);",
+              "const body = pm.response.json();"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Student finds a resolved repair",
+      "request": {
+        "url": "{{origin}}/api/v1/issues?status=resolved",
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "Referer",
+            "value": "{{origin}}/"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('JSON response', () => pm.response.to.be.json);",
+              "const body = pm.response.json();",
+              "pm.test(\"Response matches the workflow\", () => pm.expect(body.meta.total === 1).to.be.true);",
+              "pm.variables.set('rateId', body.data[0].id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Rate resolved repair",
+      "request": {
+        "url": "{{origin}}/api/v1/issues/{{rateId}}/feedback",
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "Referer",
+            "value": "{{origin}}/"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"rating\": 4,\n  \"comment\": \"Working again\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+              "pm.test('JSON response', () => pm.response.to.be.json);",
+              "const body = pm.response.json();",
+              "pm.test(\"Response matches the workflow\", () => pm.expect(body.data.rating === 4).to.be.true);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Student submits a private photo",
+      "request": {
+        "url": "{{origin}}/api/v1/issues",
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "Referer",
+            "value": "{{origin}}/"
+          }
+        ],
+        "body": {
+          "mode": "formdata",
+          "formdata": [
+            {
+              "key": "title",
+              "value": "Damaged lab socket",
+              "type": "text"
+            },
+            {
+              "key": "description",
+              "value": "Socket does not work",
+              "type": "text"
+            },
+            {
+              "key": "priority",
+              "value": "high",
+              "type": "text"
+            },
+            {
+              "key": "location_building",
+              "value": "Lab",
+              "type": "text"
+            },
+            {
+              "key": "location_floor",
+              "value": "1",
+              "type": "text"
+            },
+            {
+              "key": "location_room",
+              "value": "A1",
+              "type": "text"
+            },
+            {
+              "key": "category_id",
+              "value": "{{cat}}",
+              "type": "text"
+            },
+            {
+              "key": "photo",
+              "type": "file",
+              "src": "probe.png",
+              "contentType": "image/png"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+              "pm.test('JSON response', () => pm.response.to.be.json);",
+              "const body = pm.response.json();",
+              "pm.test(\"Response matches the workflow\", () => pm.expect(body.data.status === 'submitted').to.be.true);",
+              "pm.variables.set('issue', body.data.id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Owner opens the report",
+      "request": {
+        "url": "{{origin}}/api/v1/issues/{{issue}}",
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "Referer",
+            "value": "{{origin}}/"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('JSON response', () => pm.response.to.be.json);",
+              "const body = pm.response.json();",
+              "pm.test(\"Response matches the workflow\", () => pm.expect(body.data.photos.length === 1 && body.data.photos[0].url.startsWith('/api/v1/issues/')).to.be.true);",
+              "pm.variables.set('photoPath', body.data.photos[0].url);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Private photo bytes",
+      "request": {
+        "url": "{{origin}}{{photoPath}}",
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "Referer",
+            "value": "{{origin}}/"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('PNG response', () => pm.expect(pm.response.headers.get('Content-Type')).to.include('image/png'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Follow report",
+      "request": {
+        "url": "{{origin}}/api/v1/issues/{{issue}}/follow",
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "Referer",
+            "value": "{{origin}}/"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"following\": true\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('JSON response', () => pm.response.to.be.json);",
+              "const body = pm.response.json();",
+              "pm.test(\"Response matches the workflow\", () => pm.expect(body.following).to.be.true);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Followed reports",
+      "request": {
+        "url": "{{origin}}/api/v1/issues?following=1",
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "Referer",
+            "value": "{{origin}}/"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('JSON response', () => pm.response.to.be.json);",
+              "const body = pm.response.json();",
+              "pm.test(\"Response matches the workflow\", () => pm.expect(body.data.some(i => String(i.id) === String(pm.variables.get('issue')))).to.be.true);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Change title",
+      "request": {
+        "url": "{{origin}}/api/v1/issues/{{issue}}",
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "Referer",
+            "value": "{{origin}}/"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"title\": \"Loose lab socket\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('JSON response', () => pm.response.to.be.json);",
+              "const body = pm.response.json();",
+              "pm.test(\"Response matches the workflow\", () => pm.expect(body.data.title === 'Loose lab socket').to.be.true);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Retry unchanged title",
+      "request": {
+        "url": "{{origin}}/api/v1/issues/{{issue}}",
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "Referer",
+            "value": "{{origin}}/"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"title\": \"Loose lab socket\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('JSON response', () => pm.response.to.be.json);",
+              "const body = pm.response.json();",
+              "pm.test(\"Response matches the workflow\", () => pm.expect(body.data.title === 'Loose lab socket').to.be.true);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Change room with PUT",
+      "request": {
+        "url": "{{origin}}/api/v1/issues/{{issue}}",
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "Referer",
+            "value": "{{origin}}/"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"title\": \"Loose lab socket\",\n  \"description\": \"Socket does not work\",\n  \"priority\": \"high\",\n  \"location_building\": \"Lab\",\n  \"location_floor\": \"1\",\n  \"location_room\": \"A2\",\n  \"category_id\": \"{{cat}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('JSON response', () => pm.response.to.be.json);",
+              "const body = pm.response.json();",
+              "pm.test(\"Response matches the workflow\", () => pm.expect(body.data.location_room === 'A2').to.be.true);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject an attempted status edit",
+      "request": {
+        "url": "{{origin}}/api/v1/issues/{{issue}}",
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "Referer",
+            "value": "{{origin}}/"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"status\": \"resolved\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 422', () => pm.response.to.have.status(422));",
+              "pm.test('JSON response', () => pm.response.to.be.json);",
+              "const body = pm.response.json();"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject an empty edit",
+      "request": {
+        "url": "{{origin}}/api/v1/issues/{{issue}}",
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "Referer",
+            "value": "{{origin}}/"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 422', () => pm.response.to.have.status(422));",
+              "pm.test('JSON response', () => pm.response.to.be.json);",
+              "const body = pm.response.json();"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Owner cannot delete",
+      "request": {
+        "url": "{{origin}}/api/v1/issues/{{issue}}",
+        "method": "DELETE",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "Referer",
+            "value": "{{origin}}/"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 403', () => pm.response.to.have.status(403));",
+              "pm.test('JSON response', () => pm.response.to.be.json);",
+              "const body = pm.response.json();"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Student comment",
+      "request": {
+        "url": "{{origin}}/api/v1/issues/{{issue}}/comments",
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "Referer",
+            "value": "{{origin}}/"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"body\": \"Please check the wall fixture.\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+              "pm.test('JSON response', () => pm.response.to.be.json);",
+              "const body = pm.response.json();",
+              "pm.variables.set('comment', body.id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject student internal note",
+      "request": {
+        "url": "{{origin}}/api/v1/issues/{{issue}}/comments",
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "Referer",
+            "value": "{{origin}}/"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"body\": \"Invalid\",\n  \"is_internal\": true\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 403', () => pm.response.to.have.status(403));",
+              "pm.test('JSON response', () => pm.response.to.be.json);",
+              "const body = pm.response.json();"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Check initial history",
+      "request": {
+        "url": "{{origin}}/api/v1/issues/{{issue}}/history",
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "Referer",
+            "value": "{{origin}}/"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('JSON response', () => pm.response.to.be.json);",
+              "const body = pm.response.json();",
+              "pm.test(\"Response matches the workflow\", () => pm.expect(body.data.length === 1 && !('note' in body.data[0]) && !('changed_by' in body.data[0])).to.be.true);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Sign out student",
+      "request": {
+        "url": "{{origin}}/api/v1/logout",
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "Referer",
+            "value": "{{origin}}/"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 204', () => pm.response.to.have.status(204));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Signed-out session is no longer valid",
+      "request": {
+        "url": "{{origin}}/api/v1/me",
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "Referer",
+            "value": "{{origin}}/"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 401', () => pm.response.to.have.status(401));",
+              "pm.test('JSON response', () => pm.response.to.be.json);",
+              "const body = pm.response.json();"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Sign in as admin for triage",
+      "request": {
+        "url": "{{origin}}/api/v1/login",
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "Referer",
+            "value": "{{origin}}/"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"admin@demo.campuscare.test\",\n  \"password\": \"{{demoPassword}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 204', () => pm.response.to.have.status(204));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Find pending student",
+      "request": {
+        "url": "{{origin}}/api/v1/students?status=pending",
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "Referer",
+            "value": "{{origin}}/"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('JSON response', () => pm.response.to.be.json);",
+              "const body = pm.response.json();",
+              "pm.test(\"Response matches the workflow\", () => pm.expect(body.total === 1).to.be.true);",
+              "pm.variables.set('pending', body.data[0].id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Approve the student",
+      "request": {
+        "url": "{{origin}}/api/v1/students/{{pending}}",
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "Referer",
+            "value": "{{origin}}/"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"action\": \"approve\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 204', () => pm.response.to.have.status(204));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Find approved account",
+      "request": {
+        "url": "{{origin}}/api/v1/operations/accounts?q=integration",
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "Referer",
+            "value": "{{origin}}/"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('JSON response', () => pm.response.to.be.json);",
+              "const body = pm.response.json();",
+              "pm.test(\"Response matches the workflow\", () => pm.expect(body.total === 1 && body.data[0].role === 'student').to.be.true);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Change the synthetic account role",
+      "request": {
+        "url": "{{origin}}/api/v1/operations/accounts/{{pending}}",
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "Referer",
+            "value": "{{origin}}/"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"role\": \"staff\",\n  \"department_id\": 1,\n  \"current_password\": \"{{demoPassword}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 204', () => pm.response.to.have.status(204));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Read SLA settings",
+      "request": {
+        "url": "{{origin}}/api/v1/operations/settings",
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "Referer",
+            "value": "{{origin}}/"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('JSON response', () => pm.response.to.be.json);",
+              "const body = pm.response.json();",
+              "pm.test(\"Response matches the workflow\", () => pm.expect(body.hours > 0).to.be.true);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Change default SLA",
+      "request": {
+        "url": "{{origin}}/api/v1/operations/settings",
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "Referer",
+            "value": "{{origin}}/"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"hours\": 36\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('JSON response', () => pm.response.to.be.json);",
+              "const body = pm.response.json();",
+              "pm.test(\"Response matches the workflow\", () => pm.expect(body.hours === 36).to.be.true);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "List staff and departments",
+      "request": {
+        "url": "{{origin}}/api/v1/directory",
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "Referer",
+            "value": "{{origin}}/"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('JSON response', () => pm.response.to.be.json);",
+              "const body = pm.response.json();",
+              "const tech = body.staff.find(s => s.name === 'Farah Lee');",
+              "pm.variables.set('staff', tech.id);",
+              "pm.variables.set('dept', tech.department_id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Create entry in categories",
+      "request": {
+        "url": "{{origin}}/api/v1/categories",
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "Referer",
+            "value": "{{origin}}/"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Temporary entry\",\n  \"default_priority\": \"low\",\n  \"is_active\": true\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+              "pm.test('JSON response', () => pm.response.to.be.json);",
+              "const body = pm.response.json();",
+              "pm.variables.set('entry', body.id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Rename entry in categories",
+      "request": {
+        "url": "{{origin}}/api/v1/categories/{{entry}}",
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "Referer",
+            "value": "{{origin}}/"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Temporary edit\",\n  \"default_priority\": \"low\",\n  \"is_active\": true\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('JSON response', () => pm.response.to.be.json);",
+              "const body = pm.response.json();"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Delete unused entry in categories",
+      "request": {
+        "url": "{{origin}}/api/v1/categories/{{entry}}",
+        "method": "DELETE",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "Referer",
+            "value": "{{origin}}/"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 204', () => pm.response.to.have.status(204));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Create entry in departments",
+      "request": {
+        "url": "{{origin}}/api/v1/departments",
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "Referer",
+            "value": "{{origin}}/"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Temporary entry\",\n  \"slas_hours\": 48\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+              "pm.test('JSON response', () => pm.response.to.be.json);",
+              "const body = pm.response.json();",
+              "pm.variables.set('entry', body.id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Rename entry in departments",
+      "request": {
+        "url": "{{origin}}/api/v1/departments/{{entry}}",
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "Referer",
+            "value": "{{origin}}/"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Temporary edit\",\n  \"slas_hours\": 48\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('JSON response', () => pm.response.to.be.json);",
+              "const body = pm.response.json();"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Delete unused entry in departments",
+      "request": {
+        "url": "{{origin}}/api/v1/departments/{{entry}}",
+        "method": "DELETE",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "Referer",
+            "value": "{{origin}}/"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 204', () => pm.response.to.have.status(204));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Read admin queue",
+      "request": {
+        "url": "{{origin}}/api/v1/dashboard",
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "Referer",
+            "value": "{{origin}}/"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('JSON response', () => pm.response.to.be.json);",
+              "const body = pm.response.json();",
+              "pm.test(\"Response matches the workflow\", () => pm.expect(body.open === 5).to.be.true);",
+              "pm.variables.set('order', JSON.stringify(body.queue.map(i=>i.id)));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Active list matches dashboard",
+      "request": {
+        "url": "{{origin}}/api/v1/issues?status_group=active",
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "Referer",
+            "value": "{{origin}}/"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('JSON response', () => pm.response.to.be.json);",
+              "const body = pm.response.json();",
+              "pm.test(\"Response matches the workflow\", () => pm.expect(body.meta.total === 5 && JSON.stringify(body.data.map(i=>i.id)) === pm.variables.get('order')).to.be.true);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Open selects submitted reports only",
+      "request": {
+        "url": "{{origin}}/api/v1/issues?status=open",
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "Referer",
+            "value": "{{origin}}/"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('JSON response', () => pm.response.to.be.json);",
+              "const body = pm.response.json();",
+              "pm.test(\"Response matches the workflow\", () => pm.expect(body.meta.total === 2 && body.data.every(i=>i.status === 'submitted')).to.be.true);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject incompatible filters",
+      "request": {
+        "url": "{{origin}}/api/v1/issues?status=open&status_group=active",
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "Referer",
+            "value": "{{origin}}/"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 422', () => pm.response.to.have.status(422));",
+              "pm.test('JSON response', () => pm.response.to.be.json);",
+              "const body = pm.response.json();"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Combine search and unassigned",
+      "request": {
+        "url": "{{origin}}/api/v1/issues?unassigned=1&q=socket&building=Lab",
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "Referer",
+            "value": "{{origin}}/"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('JSON response', () => pm.response.to.be.json);",
+              "const body = pm.response.json();",
+              "pm.test(\"Response matches the workflow\", () => pm.expect(body.meta.total === 1).to.be.true);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Read admin summary",
+      "request": {
+        "url": "{{origin}}/api/v1/analytics/summary",
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "Referer",
+            "value": "{{origin}}/"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('JSON response', () => pm.response.to.be.json);",
+              "const body = pm.response.json();",
+              "pm.test(\"Response matches the workflow\", () => pm.expect(body.open === 5 && body.met === 2 && body.eligible === 3 && body.sla === 66.7).to.be.true);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Read breakdown",
+      "request": {
+        "url": "{{origin}}/api/v1/analytics/by-category",
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "Referer",
+            "value": "{{origin}}/"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('JSON response', () => pm.response.to.be.json);",
+              "const body = pm.response.json();",
+              "pm.test(\"Response matches the workflow\", () => pm.expect(body.reduce((t,c)=>t+c.count,0) === 8).to.be.true);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject a skipped status",
+      "request": {
+        "url": "{{origin}}/api/v1/issues/{{issue}}/status",
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "Referer",
+            "value": "{{origin}}/"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"status\": \"resolved\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 409', () => pm.response.to.have.status(409));",
+              "pm.test('JSON response', () => pm.response.to.be.json);",
+              "const body = pm.response.json();"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Transition to acknowledged",
+      "request": {
+        "url": "{{origin}}/api/v1/issues/{{issue}}/status",
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "Referer",
+            "value": "{{origin}}/"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"status\": \"acknowledged\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('JSON response', () => pm.response.to.be.json);",
+              "const body = pm.response.json();",
+              "pm.test(\"Response matches the workflow\", () => pm.expect(body.data.status === 'acknowledged').to.be.true);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Transition to assigned",
+      "request": {
+        "url": "{{origin}}/api/v1/issues/{{issue}}/status",
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "Referer",
+            "value": "{{origin}}/"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"status\": \"assigned\",\n  \"department_id\": \"{{dept}}\",\n  \"assigned_to\": \"{{staff}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('JSON response', () => pm.response.to.be.json);",
+              "const body = pm.response.json();",
+              "pm.test(\"Response matches the workflow\", () => pm.expect(body.data.status === 'assigned').to.be.true);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Sign out triage",
+      "request": {
+        "url": "{{origin}}/api/v1/logout",
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "Referer",
+            "value": "{{origin}}/"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 204', () => pm.response.to.have.status(204));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Sign in as network",
+      "request": {
+        "url": "{{origin}}/api/v1/login",
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "Referer",
+            "value": "{{origin}}/"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"network@demo.campuscare.test\",\n  \"password\": \"{{demoPassword}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 204', () => pm.response.to.have.status(204));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Assigned staff dashboard",
+      "request": {
+        "url": "{{origin}}/api/v1/dashboard",
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "Referer",
+            "value": "{{origin}}/"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('JSON response', () => pm.response.to.be.json);",
+              "const body = pm.response.json();",
+              "pm.test(\"Response matches the workflow\", () => pm.expect(body.queue.length > 0).to.be.true);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Staff cannot see campus analytics",
+      "request": {
+        "url": "{{origin}}/api/v1/analytics/by-category",
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "Referer",
+            "value": "{{origin}}/"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 403', () => pm.response.to.have.status(403));",
+              "pm.test('JSON response', () => pm.response.to.be.json);",
+              "const body = pm.response.json();"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Staff notifications",
+      "request": {
+        "url": "{{origin}}/api/v1/notifications",
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "Referer",
+            "value": "{{origin}}/"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('JSON response', () => pm.response.to.be.json);",
+              "const body = pm.response.json();",
+              "pm.test(\"Response matches the workflow\", () => pm.expect(body.unread > 0).to.be.true);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Mark inbox as read",
+      "request": {
+        "url": "{{origin}}/api/v1/notifications/all",
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "Referer",
+            "value": "{{origin}}/"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 204', () => pm.response.to.have.status(204));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Request a live ticket",
+      "request": {
+        "url": "{{origin}}/api/v1/live-ticket",
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "Referer",
+            "value": "{{origin}}/"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('JSON response', () => pm.response.to.be.json);",
+              "const body = pm.response.json();",
+              "pm.test(\"Response matches the workflow\", () => pm.expect(typeof body.ticket === 'string' && body.ticket.length === 64).to.be.true);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Internal repair note",
+      "request": {
+        "url": "{{origin}}/api/v1/issues/{{issue}}/comments",
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "Referer",
+            "value": "{{origin}}/"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"body\": \"Inspection started\",\n  \"is_internal\": true\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+              "pm.test('JSON response', () => pm.response.to.be.json);",
+              "const body = pm.response.json();",
+              "pm.variables.set('internal', body.id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject mixed visibility",
+      "request": {
+        "url": "{{origin}}/api/v1/issues/{{issue}}/comments",
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "Referer",
+            "value": "{{origin}}/"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"body\": \"Invalid reply\",\n  \"parent_id\": \"{{internal}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 404', () => pm.response.to.have.status(404));",
+              "pm.test('JSON response', () => pm.response.to.be.json);",
+              "const body = pm.response.json();"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Public threaded reply",
+      "request": {
+        "url": "{{origin}}/api/v1/issues/{{issue}}/comments",
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "Referer",
+            "value": "{{origin}}/"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"body\": \"Inspected\",\n  \"parent_id\": \"{{comment}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+              "pm.test('JSON response', () => pm.response.to.be.json);",
+              "const body = pm.response.json();"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Check comment order and paging",
+      "request": {
+        "url": "{{origin}}/api/v1/issues/{{issue}}/comments",
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "Referer",
+            "value": "{{origin}}/"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('JSON response', () => pm.response.to.be.json);",
+              "const body = pm.response.json();",
+              "pm.test(\"Response matches the workflow\", () => pm.expect(body.total === 3 && body.last_page === 1 && body.data[0].body === 'Inspected').to.be.true);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Transition to in_progress",
+      "request": {
+        "url": "{{origin}}/api/v1/issues/{{issue}}/status",
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "Referer",
+            "value": "{{origin}}/"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"status\": \"in_progress\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('JSON response', () => pm.response.to.be.json);",
+              "const body = pm.response.json();",
+              "pm.test(\"Response matches the workflow\", () => pm.expect(body.data.status === 'in_progress').to.be.true);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Transition to resolved",
+      "request": {
+        "url": "{{origin}}/api/v1/issues/{{issue}}/status",
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "Referer",
+            "value": "{{origin}}/"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"status\": \"resolved\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('JSON response', () => pm.response.to.be.json);",
+              "const body = pm.response.json();",
+              "pm.test(\"Response matches the workflow\", () => pm.expect(body.data.status === 'resolved').to.be.true);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Sign out staff",
+      "request": {
+        "url": "{{origin}}/api/v1/logout",
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "Referer",
+            "value": "{{origin}}/"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 204', () => pm.response.to.have.status(204));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Sign in as admin for closure",
+      "request": {
+        "url": "{{origin}}/api/v1/login",
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "Referer",
+            "value": "{{origin}}/"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"admin@demo.campuscare.test\",\n  \"password\": \"{{demoPassword}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 204', () => pm.response.to.have.status(204));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Transition to closed",
+      "request": {
+        "url": "{{origin}}/api/v1/issues/{{issue}}/status",
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "Referer",
+            "value": "{{origin}}/"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"status\": \"closed\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('JSON response', () => pm.response.to.be.json);",
+              "const body = pm.response.json();",
+              "pm.test(\"Response matches the workflow\", () => pm.expect(body.data.status === 'closed').to.be.true);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Complete history",
+      "request": {
+        "url": "{{origin}}/api/v1/issues/{{issue}}/history",
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "Referer",
+            "value": "{{origin}}/"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('JSON response', () => pm.response.to.be.json);",
+              "const body = pm.response.json();",
+              "pm.test(\"Response matches the workflow\", () => pm.expect(body.data.map(h=>h.new_status).join(',') === 'submitted,acknowledged,assigned,in_progress,resolved,closed').to.be.true);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Moderate internal comment",
+      "request": {
+        "url": "{{origin}}/api/v1/issues/{{issue}}/comments/{{internal}}",
+        "method": "DELETE",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "Referer",
+            "value": "{{origin}}/"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 204', () => pm.response.to.have.status(204));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Administrator soft deletes report",
+      "request": {
+        "url": "{{origin}}/api/v1/issues/{{issue}}",
+        "method": "DELETE",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "Referer",
+            "value": "{{origin}}/"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 204', () => pm.response.to.have.status(204));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Deleted report is hidden",
+      "request": {
+        "url": "{{origin}}/api/v1/issues/{{issue}}",
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "Referer",
+            "value": "{{origin}}/"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 404', () => pm.response.to.have.status(404));",
+              "pm.test('JSON response', () => pm.response.to.be.json);",
+              "const body = pm.response.json();"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Inspect operations audit",
+      "request": {
+        "url": "{{origin}}/api/v1/operations/audit",
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "Referer",
+            "value": "{{origin}}/"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('JSON response', () => pm.response.to.be.json);",
+              "const body = pm.response.json();",
+              "pm.test(\"Response matches the workflow\", () => pm.expect(body.data.some(i=>i.action === 'issue.deleted')).to.be.true);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Sign out administrator",
+      "request": {
+        "url": "{{origin}}/api/v1/logout",
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "Referer",
+            "value": "{{origin}}/"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 204', () => pm.response.to.have.status(204));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Session ended",
+      "request": {
+        "url": "{{origin}}/api/v1/me",
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "Referer",
+            "value": "{{origin}}/"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 401', () => pm.response.to.have.status(401));",
+              "pm.test('JSON response', () => pm.response.to.be.json);",
+              "const body = pm.response.json();"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

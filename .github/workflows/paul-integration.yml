@@ -1,0 +1,87 @@
+name: CampusCare database and backend integration
+on:
+  push:
+    branches: [integration/paul-database-backend]
+permissions:
+  contents: read
+jobs:
+  backend:
+    name: ${{ matrix.check }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        check: [MySQL and recovery, Postman and Swagger]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Install locked backend dependencies
+        run: |
+          composer install --no-interaction --prefer-dist --no-progress
+          composer check-platform-reqs
+      - name: Check migrations, full PHPUnit suite and recovery on MySQL 8.4
+        if: matrix.check == 'MySQL and recovery'
+        run: bash scripts/test-mysql84.sh
+      - name: Check the API with Chrome, Newman, Redis and MySQL 8.4
+        if: matrix.check == 'Postman and Swagger'
+        run: CHECK_SWAGGER_UI=1 bash docs/paul/verify.sh
+  qa:
+    name: Compose, session QA and browser flows
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    env:
+      COMPOSE_PROJECT_NAME: campuscare-integration-${{ github.run_id }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Prepare disposable settings
+        run: |
+          sed -e "s|^APP_KEY=.*|APP_KEY=base64:$(openssl rand -base64 32)|" \
+              -e "s/^DB_PASSWORD=.*/DB_PASSWORD=$(openssl rand -hex 24)/" \
+              -e "s/^MYSQL_ROOT_PASSWORD=.*/MYSQL_ROOT_PASSWORD=$(openssl rand -hex 24)/" .env.example > .env
+          docker compose config --quiet
+      - name: Build, lint Vue and start services
+        run: docker compose up --build -d
+      - name: Verify the team stack and session QA on isolated test storage
+        run: |
+          git ls-files -z '*.php' artisan | xargs -0 docker compose exec -T api vendor/bin/pint --preset psr12 --test
+          docker compose exec -T api php artisan migrate --force
+          docker compose exec -T api php artisan db:seed --force
+          docker compose exec -T api php artisan db:seed --force
+          docker compose exec -T api php artisan test --fail-on-skipped
+          docker compose exec -T api vendor/bin/phpunit --fail-on-skipped tests/Integration
+          docker compose exec -T redis redis-cli ping | grep PONG
+          curl --retry 5 --retry-all-errors -fsS http://127.0.0.1:8080/api/v1/health | jq -e '.status == "ok"'
+          curl -fsS http://127.0.0.1:8080/api-docs/openapi.yaml >/dev/null
+      - name: Run the student flow against MySQL in Cypress
+        working-directory: frontend
+        run: |
+          npm install --no-save --package-lock=false --no-audit --no-fund cypress@15 playwright-core@1 axe-core@4
+          export CYPRESS_STUDENT_PASSWORD="$(openssl rand -hex 20)"
+          echo "::add-mask::$CYPRESS_STUDENT_PASSWORD"
+          printf '%s\n' "$CYPRESS_STUDENT_PASSWORD" | docker compose exec -T api php artisan campus:student demo@example.org --from-stdin
+          export CYPRESS_ADMIN_PASSWORD="$(openssl rand -hex 20)"
+          echo "::add-mask::$CYPRESS_ADMIN_PASSWORD"
+          printf '%s\n' "$CYPRESS_ADMIN_PASSWORD" | docker compose exec -T api php artisan campus:demo-admin --from-stdin
+          export CYPRESS_STAFF_PASSWORD="$(openssl rand -hex 20)"
+          echo "::add-mask::$CYPRESS_STAFF_PASSWORD"
+          printf '%s\n' "$CYPRESS_STAFF_PASSWORD" | docker compose exec -T api php artisan campus:demo-admin --staff --from-stdin
+          npx cypress run --browser electron --spec "cypress/e2e/accounts.cy.js,cypress/e2e/report.cy.js"
+          # Isolate the next role-switching scenario from login counters in this disposable stack.
+          docker compose exec -T api php artisan cache:clear
+          npx cypress run --browser electron --spec cypress/e2e/repair.cy.js
+          docker compose exec -T api php artisan cache:clear
+          printf '%s\n' "$CYPRESS_STUDENT_PASSWORD" | docker compose exec -T api php artisan campus:student live@example.org --from-stdin
+          node two-clients.mjs
+      - name: Remove this job's disposable stack
+        if: always()
+        run: docker compose down --volumes
