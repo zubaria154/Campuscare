@@ -1,66 +1,17 @@
 openapi: 3.0.3
 info:
-  title: CampusCare API (draft)
-  version: 0.1.0
-  description: 'Week 1 draft based on docs/api-contract.md. Planned API: these endpoints are not all implemented
-    yet.'
+  title: CampusCare API
+  version: 0.2.0
+  description: 'Integration contract for PRs #8, #11, #12 and #13. Week 3 adds workflow and comments. Week 4 extends
+    search and analytics. Portal operations require an active account.'
 servers:
 - url: http://localhost:8080/api/v1
 security:
 - bearerAuth: []
 paths:
-  /auth/register:
-    post:
-      summary: Register a student
-      tags:
-      - Auth
-      responses:
-        '201':
-          description: Success
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  user:
-                    $ref: '#/components/schemas/User'
-                  token:
-                    type: string
-        '422':
-          description: Validation failed
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-      security: []
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              properties:
-                name:
-                  type: string
-                email:
-                  type: string
-                  format: email
-                password:
-                  type: string
-                  format: password
-                password_confirmation:
-                  type: string
-                  format: password
-              required:
-              - name
-              - email
-              - password
-              - password_confirmation
-  /auth/login:
-    post:
-      summary: Log in
-      tags:
-      - Auth
+  /health:
+    get:
+      summary: Check the API
       responses:
         '200':
           description: Success
@@ -69,16 +20,72 @@ paths:
               schema:
                 type: object
                 properties:
-                  user:
-                    $ref: '#/components/schemas/User'
-                  token:
+                  status:
                     type: string
-        '422':
-          description: Validation failed
+                    enum:
+                    - ok
+      security: []
+  /departments:
+    get:
+      summary: List departments
+      responses:
+        '200':
+          description: Success
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Error'
+                type: array
+                items:
+                  type: object
+                  properties:
+                    id:
+                      type: integer
+                      minimum: 1
+                    name:
+                      type: string
+        '429':
+          $ref: '#/components/responses/Error429'
+      security: []
+  /categories:
+    get:
+      summary: List active categories
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    id:
+                      type: integer
+                      minimum: 1
+                    name:
+                      type: string
+                    default_priority:
+                      $ref: '#/components/schemas/Priority'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '429':
+          $ref: '#/components/responses/Error429'
+  /auth/register:
+    post:
+      summary: Register a pending student with a 30-minute profile token
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Credentials'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
       security: []
       requestBody:
         required: true
@@ -90,17 +97,73 @@ paths:
                 email:
                   type: string
                   format: email
+                  maxLength: 255
                 password:
                   type: string
+                  minLength: 8
+                  maxLength: 72
                   format: password
+                  description: Maximum 72 bytes.
+                name:
+                  type: string
+                  minLength: 1
+                  maxLength: 255
+                password_confirmation:
+                  type: string
+                  minLength: 1
+                  maxLength: 72
+                  format: password
+                department_id:
+                  type: integer
+                  nullable: true
+              required:
+              - name
+              - email
+              - password
+              - password_confirmation
+  /auth/login:
+    post:
+      summary: Sign in for two hours or 30 days with remember enabled
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Credentials'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                email:
+                  type: string
+                  format: email
+                  maxLength: 255
+                password:
+                  type: string
+                  minLength: 1
+                  maxLength: 72
+                  format: password
+                remember:
+                  type: boolean
               required:
               - email
               - password
   /auth/logout:
     post:
-      summary: Log out
-      tags:
-      - Auth
+      summary: Revoke the current token
       responses:
         '200':
           description: Success
@@ -112,12 +175,14 @@ paths:
                   message:
                     type: string
         '401':
-          description: Missing or invalid token
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '429':
+          $ref: '#/components/responses/Error429'
   /auth/me:
     get:
-      summary: Current user
-      tags:
-      - Auth
+      summary: Read the current profile
       responses:
         '200':
           description: Success
@@ -126,12 +191,41 @@ paths:
               schema:
                 $ref: '#/components/schemas/User'
         '401':
-          description: Missing or invalid token
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '429':
+          $ref: '#/components/responses/Error429'
+  /users/{user}/approve:
+    parameters:
+    - name: user
+      in: path
+      required: true
+      schema:
+        type: integer
+        minimum: 1
+    patch:
+      summary: Admin approves a pending student and revokes registration tokens
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '429':
+          $ref: '#/components/responses/Error429'
   /issues:
     get:
-      summary: List issues visible to the user
-      tags:
-      - Issues
+      summary: List own reports, assigned issues or all issues for admins
       responses:
         '200':
           description: Success
@@ -144,119 +238,148 @@ paths:
                     type: array
                     items:
                       $ref: '#/components/schemas/Issue'
+                  links:
+                    type: object
+                  meta:
+                    type: object
+                required:
+                - data
+                - links
+                - meta
         '401':
-          description: Missing or invalid token
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
       parameters:
       - name: status
         in: query
         schema:
           type: string
           enum:
-          - open
+          - submitted
+          - acknowledged
+          - assigned
           - in_progress
           - resolved
+          - closed
+          - open
+          description: Legacy filter open selects submitted only.
+      - name: priority
+        in: query
+        schema:
+          $ref: '#/components/schemas/Priority'
+      - name: category_id
+        in: query
+        schema:
+          type: integer
+          minimum: 1
       - name: category
         in: query
         schema:
           type: integer
-      - name: priority
+          minimum: 1
+      - name: q
         in: query
         schema:
           type: string
-          enum:
-          - low
-          - medium
-          - high
+          minLength: 1
+          maxLength: 100
       - name: search
         in: query
         schema:
           type: string
+          minLength: 1
+          maxLength: 100
+      - name: building
+        in: query
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 255
+      - name: location
+        in: query
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 100
+      - name: date
+        in: query
+        schema:
+          type: string
+          format: date
+      - name: following
+        in: query
+        schema:
+          type: integer
+          enum:
+          - 1
+      - name: unassigned
+        in: query
+        schema:
+          type: integer
+          enum:
+          - 1
+      - name: sort
+        in: query
+        schema:
+          type: string
+          enum:
+          - newest
+          - oldest
+          - priority
       - name: page
         in: query
         schema:
           type: integer
+          minimum: 1
+          maximum: 1000000
+      - name: per_page
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 20
     post:
-      summary: Create an issue (student, admin)
-      tags:
-      - Issues
+      summary: Student creates a submitted issue
       responses:
         '201':
-          description: Success
+          description: Created
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Issue'
         '401':
-          description: Missing or invalid token
+          $ref: '#/components/responses/Error401'
         '403':
-          description: Insufficient role permissions
+          $ref: '#/components/responses/Error403'
         '422':
-          description: Validation failed
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              type: object
-              properties:
-                title:
-                  type: string
-                description:
-                  type: string
-                category_id:
-                  type: integer
-                location:
-                  type: string
-                priority:
-                  type: string
-                  enum:
-                  - low
-                  - medium
-                  - high
-              required:
-              - title
-              - description
-              - category_id
-              - location
-              - priority
+              $ref: '#/components/schemas/CreateIssue'
           multipart/form-data:
             schema:
-              type: object
-              properties:
-                title:
-                  type: string
-                description:
-                  type: string
-                category_id:
-                  type: integer
-                location:
-                  type: string
-                priority:
-                  type: string
-                  enum:
-                  - low
-                  - medium
-                  - high
-                attachments[]:
-                  type: array
-                  items:
-                    type: string
-                    format: binary
-              required:
-              - title
-              - description
-              - category_id
-              - location
-              - priority
-  /issues/{id}:
+              $ref: '#/components/schemas/CreateWithPhoto'
+  /issues/{issue}:
+    parameters:
+    - name: issue
+      in: path
+      required: true
+      schema:
+        type: integer
+        minimum: 1
     get:
-      summary: Issue details
-      tags:
-      - Issues
+      summary: View a visible report and its attachments
       responses:
         '200':
           description: Success
@@ -265,21 +388,15 @@ paths:
               schema:
                 $ref: '#/components/schemas/Issue'
         '401':
-          description: Missing or invalid token
+          $ref: '#/components/responses/Error401'
         '403':
-          description: Insufficient role permissions
+          $ref: '#/components/responses/Error403'
         '404':
-          description: Resource does not exist
-      parameters:
-      - name: id
-        in: path
-        required: true
-        schema:
-          type: integer
+          $ref: '#/components/responses/Error404'
+        '429':
+          $ref: '#/components/responses/Error429'
     patch:
-      summary: Update (staff, admin, or owner before assignment)
-      tags:
-      - Issues
+      summary: Edit report fields as admin or as owner before assignment in submitted or acknowledged
       responses:
         '200':
           description: Success
@@ -288,111 +405,192 @@ paths:
               schema:
                 $ref: '#/components/schemas/Issue'
         '401':
-          description: Missing or invalid token
+          $ref: '#/components/responses/Error401'
         '403':
-          description: Insufficient role permissions
+          $ref: '#/components/responses/Error403'
         '404':
-          description: Resource does not exist
+          $ref: '#/components/responses/Error404'
         '422':
-          description: Validation failed
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              type: object
-              properties:
-                status:
-                  type: string
-                  enum:
-                  - in_progress
-                  - resolved
-                priority:
-                  type: string
-                  enum:
-                  - low
-                  - medium
-                  - high
-                assigned_to:
-                  type: integer
-      parameters:
-      - name: id
-        in: path
-        required: true
-        schema:
-          type: integer
-    delete:
-      summary: Delete (admin, or owner while open)
-      tags:
-      - Issues
-      responses:
-        '204':
-          description: Success
-        '401':
-          description: Missing or invalid token
-        '403':
-          description: Insufficient role permissions
-        '404':
-          description: Resource does not exist
-      parameters:
-      - name: id
-        in: path
-        required: true
-        schema:
-          type: integer
-  /issues/{id}/comments:
-    get:
-      summary: List comments, oldest first
-      tags:
-      - Comments
+              $ref: '#/components/schemas/EditIssue'
+    put:
+      summary: Edit report fields as admin or as owner before assignment in submitted or acknowledged
       responses:
         '200':
           description: Success
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/Comment'
+                $ref: '#/components/schemas/Issue'
         '401':
-          description: Missing or invalid token
+          $ref: '#/components/responses/Error401'
         '403':
-          description: Insufficient role permissions
+          $ref: '#/components/responses/Error403'
         '404':
-          description: Resource does not exist
-      parameters:
-      - name: id
-        in: path
+          $ref: '#/components/responses/Error404'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+      requestBody:
         required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EditIssue'
+    delete:
+      summary: Admin only. Soft-delete and record issue.deleted in the audit log
+      responses:
+        '204':
+          description: Soft deleted and audited
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '429':
+          $ref: '#/components/responses/Error429'
+  /issues/{issue}/status:
+    parameters:
+    - name: issue
+      in: path
+      required: true
+      schema:
+        type: integer
+        minimum: 1
+    patch:
+      summary: Advance one step as admin or start and resolve as assigned staff
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Issue'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Transition'
+      description: Follow submitted → acknowledged → assigned → in_progress → resolved → closed. Assign active staff
+        in the selected department. Staff must belong to that department.
+  /issues/{issue}/history:
+    parameters:
+    - name: issue
+      in: path
+      required: true
+      schema:
+        type: integer
+        minimum: 1
+    get:
+      summary: List history in order. Students cannot see notes or actor IDs
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/History'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '429':
+          $ref: '#/components/responses/Error429'
+  /issues/{issue}/comments:
+    parameters:
+    - name: issue
+      in: path
+      required: true
+      schema:
+        type: integer
+        minimum: 1
+    get:
+      summary: List visible comments oldest first
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Comment'
+                  links:
+                    type: object
+                  meta:
+                    type: object
+                required:
+                - data
+                - links
+                - meta
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+      parameters:
+      - name: page
+        in: query
         schema:
           type: integer
+          minimum: 1
+          maximum: 1000000
     post:
-      summary: Add a comment
-      tags:
-      - Comments
+      summary: Post a comment or reply with matching visibility. Internal notes require staff or admin access
       responses:
         '201':
-          description: Success
+          description: Created
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Comment'
         '401':
-          description: Missing or invalid token
+          $ref: '#/components/responses/Error401'
         '403':
-          description: Insufficient role permissions
+          $ref: '#/components/responses/Error403'
         '404':
-          description: Resource does not exist
+          $ref: '#/components/responses/Error404'
         '422':
-          description: Validation failed
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
       requestBody:
         required: true
         content:
@@ -402,45 +600,55 @@ paths:
               properties:
                 body:
                   type: string
+                  minLength: 1
+                  maxLength: 3000
+                parent_id:
+                  type: integer
+                  nullable: true
+                is_internal:
+                  type: boolean
               required:
               - body
-      parameters:
-      - name: id
-        in: path
-        required: true
-        schema:
-          type: integer
-  /issues/{id}/history:
+  /attachments/{attachment}:
+    parameters:
+    - name: attachment
+      in: path
+      required: true
+      schema:
+        type: integer
+        minimum: 1
     get:
-      summary: Status and assignee history
-      tags:
-      - Comments
+      summary: Download with the signed relative URL and bearer token
       responses:
         '200':
           description: Success
           content:
-            application/json:
+            application/octet-stream:
               schema:
-                type: array
-                items:
-                  type: object
+                type: string
+                format: binary
         '401':
-          description: Missing or invalid token
+          $ref: '#/components/responses/Error401'
         '403':
-          description: Insufficient role permissions
+          $ref: '#/components/responses/Error403'
         '404':
-          description: Resource does not exist
+          $ref: '#/components/responses/Error404'
+        '429':
+          $ref: '#/components/responses/Error429'
       parameters:
-      - name: id
-        in: path
+      - name: expires
+        in: query
         required: true
         schema:
           type: integer
+      - name: signature
+        in: query
+        required: true
+        schema:
+          type: string
   /analytics/summary:
     get:
-      summary: Issue totals (admin)
-      tags:
-      - Admin
+      summary: Admin summary with overlapping counts
       responses:
         '200':
           description: Success
@@ -449,25 +657,60 @@ paths:
               schema:
                 type: object
                 properties:
-                  total_issues:
-                    type: integer
                   open:
+                    type: integer
+                    description: All unresolved work including in_progress.
+                  resolved:
+                    type: integer
+                    description: Resolved and closed combined.
+                  measured:
+                    type: integer
+                  eligible:
+                    type: integer
+                  met:
+                    type: integer
+                  sla:
+                    type: number
+                    nullable: true
+                  total_issues:
                     type: integer
                   in_progress:
                     type: integer
-                  resolved:
-                    type: integer
                   avg_resolution_hours:
                     type: number
+                    nullable: true
         '401':
-          description: Missing or invalid token
+          $ref: '#/components/responses/Error401'
         '403':
-          description: Insufficient role permissions
+          $ref: '#/components/responses/Error403'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+      parameters:
+      - name: days
+        in: query
+        schema:
+          type: integer
+          enum:
+          - 0
+          - 7
+          - 30
+          - 90
+      - name: department_id
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+      - name: building
+        in: query
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 255
   /analytics/by-category:
     get:
-      summary: Counts by category (admin)
-      tags:
-      - Admin
+      summary: Admin counts by category
       responses:
         '200':
           description: Success
@@ -483,35 +726,143 @@ paths:
                     count:
                       type: integer
         '401':
-          description: Missing or invalid token
+          $ref: '#/components/responses/Error401'
         '403':
-          description: Insufficient role permissions
-  /categories:
+          $ref: '#/components/responses/Error403'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+      parameters:
+      - name: days
+        in: query
+        schema:
+          type: integer
+          enum:
+          - 0
+          - 7
+          - 30
+          - 90
+      - name: department_id
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+      - name: building
+        in: query
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 255
+  /dashboard:
     get:
-      summary: List categories (access not yet decided)
-      tags:
-      - Admin
+      summary: Admin dashboard or assigned work for staff
       responses:
         '200':
           description: Success
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  type: object
-                  properties:
-                    id:
-                      type: integer
-                    name:
-                      type: string
-      security: []
+                type: object
+                properties:
+                  open:
+                    type: integer
+                    description: All unresolved work including in_progress.
+                  resolved:
+                    type: integer
+                    description: Resolved and closed combined.
+                  measured:
+                    type: integer
+                  eligible:
+                    type: integer
+                  met:
+                    type: integer
+                  sla:
+                    type: number
+                    nullable: true
+                  total:
+                    type: integer
+                  mean_hours:
+                    type: number
+                    nullable: true
+                  rating_count:
+                    type: integer
+                  rating:
+                    type: number
+                    nullable: true
+                  statuses:
+                    type: object
+                    properties:
+                      submitted:
+                        type: integer
+                      acknowledged:
+                        type: integer
+                      assigned:
+                        type: integer
+                      in_progress:
+                        type: integer
+                      resolved:
+                        type: integer
+                      closed:
+                        type: integer
+                  queue:
+                    type: array
+                    items:
+                      type: object
+                  categories:
+                    type: array
+                    items:
+                      type: object
+                  buildings:
+                    type: array
+                    items:
+                      type: object
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+      parameters:
+      - name: days
+        in: query
+        schema:
+          type: integer
+          enum:
+          - 0
+          - 7
+          - 30
+          - 90
+      - name: department_id
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+      - name: building
+        in: query
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 255
 components:
   securitySchemes:
     bearerAuth:
       type: http
       scheme: bearer
   schemas:
+    Error:
+      type: object
+      properties:
+        message:
+          type: string
+        errors:
+          type: object
+          additionalProperties:
+            type: array
+            items:
+              type: string
     User:
       type: object
       properties:
@@ -528,49 +879,379 @@ components:
           - student
           - staff
           - admin
-    Issue:
-      type: object
-      properties:
-        id:
-          type: integer
-        title:
-          type: string
-        description:
-          type: string
-        category_id:
-          type: integer
-        location:
-          type: string
-        priority:
-          type: string
-          enum:
-          - low
-          - medium
-          - high
         status:
           type: string
           enum:
-          - open
-          - in_progress
-          - resolved
-        assigned_to:
+          - pending
+          - active
+          - disabled
+        phone:
+          type: string
+          nullable: true
+        department_id:
           type: integer
           nullable: true
-    Comment:
+    Credentials:
+      type: object
+      properties:
+        user:
+          $ref: '#/components/schemas/User'
+        token:
+          type: string
+        expires_at:
+          type: string
+          format: date-time
+      required:
+      - user
+      - token
+      - expires_at
+    Priority:
+      type: string
+      enum:
+      - low
+      - medium
+      - high
+    IssueStatus:
+      type: string
+      enum:
+      - submitted
+      - acknowledged
+      - assigned
+      - in_progress
+      - resolved
+      - closed
+    CreateIssue:
+      type: object
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 100
+        description:
+          type: string
+          minLength: 1
+          maxLength: 5000
+        category_id:
+          type: integer
+          minimum: 1
+        location_building:
+          type: string
+          minLength: 1
+          maxLength: 255
+        location_floor:
+          type: string
+          minLength: 1
+          maxLength: 255
+        location_room:
+          type: string
+          minLength: 1
+          maxLength: 255
+        priority:
+          $ref: '#/components/schemas/Priority'
+      required:
+      - title
+      - description
+      - category_id
+      - location_building
+      - location_floor
+      - location_room
+      additionalProperties: false
+    CreateWithPhoto:
+      type: object
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 100
+        description:
+          type: string
+          minLength: 1
+          maxLength: 5000
+        category_id:
+          type: integer
+          minimum: 1
+        location_building:
+          type: string
+          minLength: 1
+          maxLength: 255
+        location_floor:
+          type: string
+          minLength: 1
+          maxLength: 255
+        location_room:
+          type: string
+          minLength: 1
+          maxLength: 255
+        priority:
+          $ref: '#/components/schemas/Priority'
+        photo:
+          type: string
+          format: binary
+          description: One JPEG or PNG, maximum 750 KiB and 8192 by 8192 pixels.
+      required:
+      - title
+      - description
+      - category_id
+      - location_building
+      - location_floor
+      - location_room
+      additionalProperties: false
+    EditIssue:
+      type: object
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 100
+        description:
+          type: string
+          minLength: 1
+          maxLength: 5000
+        category_id:
+          type: integer
+          minimum: 1
+        location_building:
+          type: string
+          minLength: 1
+          maxLength: 255
+        location_floor:
+          type: string
+          minLength: 1
+          maxLength: 255
+        location_room:
+          type: string
+          minLength: 1
+          maxLength: 255
+        priority:
+          $ref: '#/components/schemas/Priority'
+      minProperties: 1
+      additionalProperties: false
+    History:
       type: object
       properties:
         id:
           type: integer
-        body:
+          minimum: 1
+        old_status:
           type: string
-    Error:
+          enum:
+          - submitted
+          - acknowledged
+          - assigned
+          - in_progress
+          - resolved
+          - closed
+          nullable: true
+        new_status:
+          $ref: '#/components/schemas/IssueStatus'
+        created_at:
+          type: string
+          format: date-time
+        changed_by:
+          type: integer
+          minimum: 1
+        note:
+          type: string
+          nullable: true
+    Issue:
       type: object
       properties:
-        message:
+        title:
           type: string
-        errors:
+          minLength: 1
+          maxLength: 100
+        description:
+          type: string
+          minLength: 1
+          maxLength: 5000
+        category_id:
+          type: integer
+          minimum: 1
+        location_building:
+          type: string
+          minLength: 1
+          maxLength: 255
+        location_floor:
+          type: string
+          minLength: 1
+          maxLength: 255
+        location_room:
+          type: string
+          minLength: 1
+          maxLength: 255
+        priority:
+          $ref: '#/components/schemas/Priority'
+        id:
+          type: integer
+          minimum: 1
+        reporter_id:
+          type: integer
+          minimum: 1
+        status:
+          $ref: '#/components/schemas/IssueStatus'
+        assigned_to:
+          type: integer
+          nullable: true
+        department_id:
+          type: integer
+          nullable: true
+        target_hours:
+          type: integer
+          nullable: true
+        resolved_at:
+          type: string
+          format: date-time
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        attachments:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: integer
+                minimum: 1
+              url:
+                type: string
+        history:
+          type: array
+          items:
+            $ref: '#/components/schemas/History'
+        following:
+          type: boolean
+        location:
+          type: string
+        category:
+          type: string
+        department:
+          type: string
+          nullable: true
+      required:
+      - id
+      - status
+      - title
+      - description
+      - category_id
+      - location_building
+      - location_floor
+      - location_room
+    Comment:
+      type: object
+      properties:
+        body:
+          type: string
+          minLength: 1
+          maxLength: 3000
+        parent_id:
+          type: integer
+          nullable: true
+        is_internal:
+          type: boolean
+        id:
+          type: integer
+          minimum: 1
+        issue_id:
+          type: integer
+          minimum: 1
+        user_id:
+          type: integer
+          minimum: 1
+        author:
           type: object
-          additionalProperties:
-            type: array
-            items:
+          properties:
+            id:
+              type: integer
+              minimum: 1
+            name:
               type: string
+            role:
+              type: string
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    Transition:
+      oneOf:
+      - type: object
+        properties:
+          status:
+            type: string
+            enum:
+            - assigned
+          department_id:
+            type: integer
+            minimum: 1
+          assigned_to:
+            type: integer
+            minimum: 1
+          note:
+            type: string
+            minLength: 1
+            maxLength: 1000
+            nullable: true
+        required:
+        - status
+        - department_id
+        - assigned_to
+        additionalProperties: false
+      - type: object
+        properties:
+          status:
+            type: string
+            enum:
+            - acknowledged
+            - in_progress
+            - resolved
+            - closed
+          note:
+            type: string
+            minLength: 1
+            maxLength: 1000
+            nullable: true
+        required:
+        - status
+        additionalProperties: false
+  responses:
+    Error401:
+      description: Invalid or missing credentials
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Error403:
+      description: Access denied or invalid signature
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Error404:
+      description: Resource not found
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Error409:
+      description: State conflict
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Error422:
+      description: Validation failed
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Error429:
+      description: Rate limit exceeded
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
