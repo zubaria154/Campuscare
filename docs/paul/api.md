@@ -1,10 +1,10 @@
 # CampusCare API reference
 
-This reference describes the Laravel API on Paul's branch through [#19](https://github.com/zubaria154/Campuscare/pull/19). The [OpenAPI 3.0.3 file](openapi.yaml) describes 22 method/path combinations across 17 paths. [Install the backend](installation.md) or [run the Postman collection](testing.md).
+This reference describes the Laravel API on Paul's branch including the guest response fix built on [#20](https://github.com/zubaria154/Campuscare/pull/20). The [OpenAPI 3.0.3 file](openapi.yaml) describes 22 method/path combinations across 17 paths. [Install the backend](installation.md) or [run the Postman collection](testing.md).
 
 ## Start a session
 
-Use `http://127.0.0.1:8184/api/v1` for the local demo. All paths below are relative to this base. Send `Accept: application/json` and use `Content-Type: application/json` for JSON writes. Supply `Authorization: Bearer <token>` on every protected request. Keep the token private. For protected endpoints, explicitly send `Accept: application/json` even on GET. A signed-out request with `Accept: */*` can trigger a 500 from the existing Laravel login redirect instead of the expected JSON 401. Use the returned account ID and lookup IDs instead of hard-coding IDs.
+Use `http://127.0.0.1:8184/api/v1` for the local demo. All paths below are relative to this base. Send `Accept: application/json` and use `Content-Type: application/json` for JSON writes. Supply `Authorization: Bearer <token>` on every protected request. Keep the token private. A signed-out request to a protected endpoint returns HTTP 401 with `{"message":"Unauthenticated."}` even when the client sends `Accept: */*` or omits the header. The API does not redirect to a login page. Use the returned account ID and lookup IDs instead of hard-coding IDs.
 
 | Method and path | Who | Success |
 | --- | --- | --- |
