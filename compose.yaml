@@ -16,13 +16,16 @@ services:
       retries: 24
   redis:
     image: redis:7-alpine
-  api: &php
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+  api:
     build:
       context: .
       target: api
     env_file: .env
-    volumes:
-      - campus_uploads:/var/www/html/storage/app/private
     environment:
       APP_KEY: ${APP_KEY:?Set APP_KEY}
       MYSQL_ROOT_PASSWORD: ""
@@ -30,15 +33,7 @@ services:
       db:
         condition: service_healthy
       redis:
-        condition: service_started
-  worker:
-    <<: *php
-    command: ["php","artisan","queue:work","--sleep=1","--tries=3"]
-  live:
-    build: ./live
-    restart: unless-stopped
-    depends_on:
-      - redis
+        condition: service_healthy
   web:
     build:
       context: .
@@ -47,7 +42,5 @@ services:
       - "127.0.0.1:8080:80"
     depends_on:
       - api
-      - live
 volumes:
   campus_data:
-  campus_uploads:
