@@ -23,6 +23,7 @@ A pending token only permits profile lookup and logout. Sign in again after appr
 
 Students see their own reports, staff see issues assigned to them and admins see all issues. These limits also apply to history, comments and downloads.
 
+- **GET /issues** accepts `status_group=active` for all unfinished reports, mutually exclusive with `status`. The legacy `status=open` filter matches only `submitted`. The list also supports `days` (0, 7, 30 or 90) and `department_id`.
 - **GET /issues** returns a page with `data`, `links` and `meta`. Filter by `status`, `priority` and `category_id`. Week 4 adds `q`, `date` (YYYY-MM-DD), `building`, `location`, `following=1`, `unassigned=1`, `sort` (newest, oldest or priority) and `per_page` (1–100, default 20). Use `page` from 1. Legacy `search` and `category` must agree with `q` and `category_id` when both are sent.
 - **POST /issues** is student-only. Returns 201 and the new issue with status `submitted`. The server sets the reporter and records the first history entry. Priority defaults to the category setting.
 - **GET /issues/{issue}** returns the issue with attachments and, from Week 3, history.
