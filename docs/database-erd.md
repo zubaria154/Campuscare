@@ -1,12 +1,21 @@
 # CampusCare database design
 
-**Week 1 · Paul, DB & Backend Dev · MySQL 8.4 (InnoDB) · For team review**
+**Week 1 · Paul, DB & Backend Dev · MySQL 8.4 (InnoDB)**
 
-This design follows Tang’s [four migrations](https://github.com/westhappy/CampusCare/tree/d8dae5eb9b30ab7c7db62ec1d7c511394bf3a8a3/database/migrations) and [Laravel implementation](https://github.com/westhappy/CampusCare/tree/d8dae5eb9b30ab7c7db62ec1d7c511394bf3a8a3/app) at `westhappy/CampusCare` commit `d8dae5e` (`feature/redline-ui`). Week 2 implements **12 application tables, 100 columns and 18 foreign keys**. Framework tables are counted separately.
+Both versions use **12 application tables, 100 columns and 18 foreign keys**. The two Laravel and Sanctum tables bring the installed total to **14 tables**. The diagrams cover the application tables. PR #23 adds three indexes without changing any table, column or relationship.
+
+| Schema reference | Migrations | Explicit secondary indexes |
+| --- | --- | --- |
+| [Team `develop` at `050e703`](https://github.com/zubaria154/Campuscare/tree/050e703929498b1557607138cd7b83f26666e2b0/database/migrations) after [PR #22](https://github.com/zubaria154/Campuscare/pull/22) | 000001–000004 | 14 |
+| [PR #23 at `8688b32`](https://github.com/zubaria154/Campuscare/tree/8688b3249940dcad9506e3b868d326b38e8529f2/database/migrations) | The same four migrations plus 000005 and 000006 | 17 |
+
+The original design follows [Tang’s four migrations](https://github.com/westhappy/CampusCare/tree/d8dae5eb9b30ab7c7db62ec1d7c511394bf3a8a3/database/migrations). The two team snapshots above identify the versions compared here. Index counts include unique keys and Sanctum indexes. They exclude primary keys and any supporting indexes InnoDB creates automatically for foreign keys.
 
 ## Entity relationships
 
-Each diagram shows one part of the same database. `PK`, `FK` and `UK` mark primary, foreign and single-column unique keys. The index table below lists composite keys. Numeric columns are unsigned, numeric primary keys auto-increment and unqualified `varchar` columns hold 255 characters. Columns are required unless marked “nullable”. A timestamp marked “current” defaults to `CURRENT_TIMESTAMP`.
+Each diagram shows part of the same database. `PK`, `FK` and `UK` mark primary, foreign and single-column unique keys. The [index tables](#indexes) list composite keys. Solid links show foreign keys. The dotted notification link shows a Laravel polymorphic association.
+
+Integer fields shown as `bigint`, `smallint` or `tinyint` are unsigned. Integer primary keys auto-increment. MySQL stores `boolean` as `tinyint(1)`. Unqualified `varchar` fields hold 255 characters. Columns are required unless marked “nullable”. A timestamp marked “current” defaults to `CURRENT_TIMESTAMP`.
 
 ### Accounts and reporting
 
@@ -91,7 +100,7 @@ erDiagram
         bigint id PK
         bigint issue_id FK
         bigint changed_by FK
-        varchar old_status "nullable on submission"
+        varchar old_status "nullable, NULL on submission"
         varchar new_status
         text note "nullable"
         timestamp created_at "current"
@@ -172,22 +181,23 @@ erDiagram
     }
 ```
 
-## Decisions and changes from the first draft
+## How the application uses the schema
 
-| Area | Database and application rules |
+| Area | Rules shared by both versions |
 | --- | --- |
-| Accounts | MySQL enums allow roles `student`, `staff`, `admin` and statuses `pending`, `active`, `disabled`. Registration creates a pending student. Students can set their department later. Migration 000004 adds the hidden `session_version` counter. Disabling a student or changing an account’s role increments it to invalidate earlier sessions. |
-| Reports | Three required location strings replace the `locations` table and room field. The API requires an active category. Priority and default priority use the enum `high`, `medium`, `low`. The first migration adds seven categories. |
-| Workflow | The status enum allows `submitted` → `acknowledged` → `assigned` → `in_progress` → `resolved` → `closed`. The controller enforces the sequence and records each step in `issue_history`. Assignment details go into `audit_logs.details`. Closure is recorded in history. |
-| Service targets | Assignment requires active staff in the selected department and copies `departments.slas_hours` into `issues.target_hours`. Migration 000003 backfills existing reports using the department target at migration time. Earlier targets may have differed. The dashboard compares elapsed time from creation to resolution with the snapshot for resolved or closed issues with a valid interval and target. |
+| Accounts | Roles are `student`, `staff` and `admin`. Account states are `pending`, `active` and `disabled`. Registration creates a pending student. An approved student can sign in and set a department. Disabling a student or changing a role increments `users.session_version` to invalidate earlier sessions. |
+| Reports | A student submits an active category, priority and three location fields (`location_building`, `location_floor`, `location_room`). Priority is required even though `categories.default_priority` defaults to `medium`. Both priority fields accept `high`, `medium` and `low`. The server sets the reporter and initial status. |
+| Status history | The controller enforces `submitted` → `acknowledged` → `assigned` → `in_progress` → `resolved` → `closed`. Each step writes to `issue_history`. Submission has no previous status. Assignment details are also recorded in `audit_logs.details`. |
+| Edits | The student who reported an unfinished issue can edit it. A successful change records `issue.updated` with the issue ID, current status and changed field names in `audit_logs`. An edit leaves the status history intact. Rejected and unchanged edits add no audit row. |
+| Service targets | Assignment requires active staff in the selected department and copies `departments.slas_hours` into `issues.target_hours`. Migration 000003 backfills reports that already have a department using its target at migration time. Reports without a department retain `NULL`. The dashboard measures service compliance for resolved or closed reports with a valid creation-to-resolution interval and a target. |
 | Settings | `settings` stores `campus.default_sla` as text. The settings API falls back to 48 hours. The department API requires an explicit `slas_hours` value from 1 to 8,760. Changing the default leaves existing snapshots intact. |
 | Comments and attachments | Replies must share their parent’s issue and visibility. Moderation records an audit event and deletes the comment. Attachments store private file metadata. Removing the row leaves file cleanup to the application. |
-| Following and inbox | `bookmarks` replaces `issue_follows`. The reporter follows on submission and the assignee follows on assignment. `ReportUpdates` writes `issue_id` and `event` as JSON text. The dotted link represents Laravel’s polymorphic recipient. The application handles recipient cleanup. |
+| Following and inbox | `bookmarks` records follows. The reporter follows on submission and the assignee follows on assignment. `ReportUpdates` writes `issue_id` and `event` as JSON text in `notifications.data`. |
 | Feedback | MySQL enforces `valid_rating CHECK (rating BETWEEN 1 AND 5)` and one review per issue and user pair. The API allows only the student who reported a resolved or closed issue to rate it. |
 
 ## Foreign keys and deletion
 
-Only `issues` uses soft deletion. Setting `deleted_at` preserves dependent records. The following rules apply when a parent row is permanently deleted. The directory API also blocks removal of departments in use.
+Only `issues` uses soft deletion. Setting `deleted_at` preserves dependent records. The directory API blocks removal of a category or department referenced by any report, including a soft-deleted one. It also blocks removal of departments with members. The 18 database rules below apply to permanent deletion.
 
 | Parent | CASCADE — remove children | RESTRICT — block deletion | SET NULL — clear the reference |
 | --- | --- | --- | --- |
@@ -201,22 +211,50 @@ Migration 000001 creates users and issues first. Migration 000002 creates depart
 
 ## Indexes
 
-InnoDB indexes primary and unique keys and supplies supporting indexes for foreign keys where needed. The migrations also declare these indexes.
+### Shared by both versions
 
 | Table | Indexed columns | Purpose |
 | --- | --- | --- |
-| `issues` | Separate indexes on `status` and `created_at` | Queue filters and date ranges |
-| `comments` | `issue_id` | Read the thread for one issue |
+| `users` | UNIQUE `email` | Identify an account |
+| `departments`, `categories` | UNIQUE `name` on each table | Prevent duplicate names within each directory |
+| `issues` | Separate indexes on `status` and `created_at` | Filter by status or creation date |
+| `comments` | `issue_id` | Read a report’s thread |
+| `attachments` | UNIQUE `filepath` | Prevent duplicate storage paths |
 | `bookmarks` | UNIQUE `(user_id, issue_id)` | Prevent duplicate follows |
 | `feedback` | UNIQUE `(issue_id, user_id)` | Prevent duplicate reviews |
-| `notifications` | `(notifiable_type, notifiable_id)` and `notice_inbox (notifiable_type, notifiable_id, read_at)` | Recipient lookup and unread counts |
+| `notifications` | `(notifiable_type, notifiable_id)` and `notice_inbox (notifiable_type, notifiable_id, read_at)` | Find a recipient’s notifications and count unread items |
+| `settings` | UNIQUE `key` | Keep one value per setting |
+| `personal_access_tokens` | UNIQUE `token` and `(tokenable_type, tokenable_id)` | Authenticate tokens and find their owner |
 
-**Group extension.** Week 2 retains Paul’s MySQL-only FULLTEXT index `issues_title_description_fulltext` on `issues(title, description)` in a separate reversible migration. Tang’s keyword and location filters use escaped `LIKE` patterns. Using the index for keyword search would require a `MATCH ... AGAINST` query. SQLite skips this index.
+### Additional issue indexes in PR #23
 
-## Framework tables
+| Migration | Index on `issues` | Columns in index order | Purpose |
+| --- | --- | --- | --- |
+| [000005](https://github.com/zubaria154/Campuscare/blob/8688b3249940dcad9506e3b868d326b38e8529f2/database/migrations/2026_12_28_000005_add_issue_search_index.php) | `issues_title_description_fulltext` | `(title, description)` | MySQL FULLTEXT search |
+| [000006](https://github.com/zubaria154/Campuscare/blob/8688b3249940dcad9506e3b868d326b38e8529f2/database/migrations/2026_12_30_000006_index_issue_queues.php) | `issues_student_queue` | `(deleted_at, reporter_id, created_at, id)` | List a student’s reports by date |
+| 000006 | `issues_staff_queue` | `(deleted_at, assigned_to, created_at, id)` | List a staff member’s assignments by date |
 
-Laravel tracks migration batches in `migrations` (`id`, `migration`, `batch`). Sanctum’s `personal_access_tokens` has an auto-incrementing `id`, indexed `(tokenable_type, tokenable_id)`, `name`, unique `token` (64 characters), and nullable `abilities`, `last_used_at`, `expires_at`, `created_at` and `updated_at`. Both polymorphic links use application-level lookups. Tang’s example configuration uses files for sessions and cache and Redis for queues, so optional SQL tables for those drivers are excluded.
+The queue indexes support queries that select non-deleted rows for one user and order by creation time with `id` as the tie-breaker. The active dashboard queue also sorts by priority. The [query-plan checks](https://github.com/zubaria154/Campuscare/blob/8688b3249940dcad9506e3b868d326b38e8529f2/scripts/check-queue-plans.php) cover date ordering.
 
-## Integration review
+Migration 000005 runs only on MySQL. The list API still uses escaped `LIKE` patterns for substring searches. The [MySQL verification script](https://github.com/zubaria154/Campuscare/blob/8688b3249940dcad9506e3b868d326b38e8529f2/scripts/verify-mysql84.php) exercises full-text search separately. Rolling back 000006 and then 000005 removes only the three additional indexes.
 
-The [group API contract](api-contract.md) still uses `open`, a single `location` and an immediate registration token. Align the endpoint examples and clients with the six statuses, three location fields and pending approval before integrating the API.
+## Framework tables and sessions
+
+Laravel tracks migration batches in `migrations` (`id`, `migration`, `batch`). Sanctum’s `personal_access_tokens` holds `id`, `tokenable_type`, `tokenable_id`, `name`, `token` (64 characters) and nullable `abilities`, `last_used_at`, `expires_at`, `created_at` and `updated_at`.
+
+The token owner and notification recipient use polymorphic type and ID pairs. Neither has a database foreign key. [PR #23’s User model](https://github.com/zubaria154/Campuscare/blob/8688b3249940dcad9506e3b868d326b38e8529f2/app/Models/User.php) removes tokens and notifications when an Eloquent user deletion fires the `deleted` event. Direct SQL deletion bypasses that event.
+
+Both versions use [session login](https://github.com/zubaria154/Campuscare/blob/050e703929498b1557607138cd7b83f26666e2b0/routes/web.php). A successful `POST /api/v1/login` returns 204 and establishes a session. The example environment uses files for sessions and cache, and Redis for queues. These drivers require no additional SQL tables.
+
+## Reading reports through the API
+
+Both versions support full report edits with `PUT /api/v1/issues/{id}`. The [PR #23 API contract](https://github.com/zubaria154/Campuscare/blob/8688b3249940dcad9506e3b868d326b38e8529f2/docs/api-contract.md) also supports partial edits with `PATCH` and exposes `GET /api/v1/issues/{id}/history`. Student history responses omit staff notes and the actor ID.
+
+Both dashboards count the first four workflow states as open. On `develop` at `050e703`, the list accepts the six stored statuses. PR #23 adds two query options without changing the status enum.
+
+| PR #23 list filter | Matching stored statuses |
+| --- | --- |
+| `status=open` | `submitted` only |
+| `status_group=active` | `submitted`, `acknowledged`, `assigned`, `in_progress` |
+
+Use `status_group=active` with the same account and dashboard filters to reproduce the open count. The two filter options are mutually exclusive.
