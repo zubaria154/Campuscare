@@ -86,7 +86,7 @@ $columns = [
     'settings' => 6, 'audit_logs' => 7, 'personal_access_tokens' => 10,
 ];
 $tables = array_column(Schema::getTables(TEST_DATABASE), 'engine', 'name');
-check(count($tables) === count($columns) + 1 && DB::table('migrations')->count() === 5, 'Unexpected tables or migrations.');
+check(count($tables) === count($columns) + 1 && DB::table('migrations')->count() === 6, 'Unexpected tables or migrations.');
 $keys = $indexes = [];
 foreach ($columns as $table => $count) {
     check(($tables[$table] ?? '') === 'InnoDB' && count(Schema::getColumnListing($table)) === $count, "Check $table structure.");
@@ -113,6 +113,8 @@ check($keys == $expectedKeys, 'Foreign keys or delete actions differ from the ER
 $expectedIndexes = [
     'users.email' => 'unique', 'categories.name' => 'unique', 'departments.name' => 'unique',
     'issues.status' => 'btree', 'issues.created_at' => 'btree', 'issues.title,description' => 'fulltext',
+    'issues.deleted_at,reporter_id,created_at,id' => 'btree',
+    'issues.deleted_at,assigned_to,created_at,id' => 'btree',
     'comments.issue_id' => 'btree', 'attachments.filepath' => 'unique', 'bookmarks.user_id,issue_id' => 'unique',
     'notifications.notifiable_type,notifiable_id' => 'btree', 'notifications.notifiable_type,notifiable_id,read_at' => 'btree',
     'feedback.issue_id,user_id' => 'unique', 'settings.key' => 'unique', 'personal_access_tokens.token' => 'unique',
@@ -120,7 +122,7 @@ $expectedIndexes = [
 ];
 $missing = array_diff_assoc($expectedIndexes, $indexes);
 check(! $missing, 'Missing or incorrect indexes on '.implode(', ', array_keys($missing)));
-echo "5 migrations, 12 core InnoDB tables (100 columns), Sanctum (10 columns), 18 foreign keys and 15 indexes verified.\n";
+echo "6 migrations, 12 core InnoDB tables (100 columns), Sanctum (10 columns), 18 foreign keys and 17 indexes verified.\n";
 
 $rows = [
     'users' => 3, 'categories' => 7, 'issues' => 6, 'issue_history' => 21, 'departments' => 1,
@@ -154,8 +156,9 @@ function cleanTestSchema(): void
     check(DB::select('SHOW TABLES') === [], 'Test database is no longer empty.');
 }
 
+(require __DIR__.'/check-queue-plans.php')();
 cleanTestSchema();
-echo "All five migrations rolled back. Running PHPUnit on the same empty MySQL database.\n";
+echo "All six migrations rolled back. Running PHPUnit on the same empty MySQL database.\n";
 
 // The standard phpunit.xml and tests/bootstrap.php deliberately force SQLite.
 // Keep the checked connection and pass credentials through the child environment.
@@ -173,6 +176,6 @@ $tests->setTimeout(180);
 $tests->mustRun(static function ($type, $data) {
     echo $data;
 });
-check(DB::table('migrations')->count() === 5, 'PHPUnit did not migrate the expected MySQL database.');
+check(DB::table('migrations')->count() === 6, 'PHPUnit did not migrate the expected MySQL database.');
 cleanTestSchema();
 echo "PHPUnit used MySQL. The test database is empty.\n";

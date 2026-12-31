@@ -21,3 +21,5 @@ coverage/
 .phpunit.cache/
 .phpunit.result.cache
 /bootstrap/cache/*.php
+/storage/backups/
+/storage/framework/testing/
