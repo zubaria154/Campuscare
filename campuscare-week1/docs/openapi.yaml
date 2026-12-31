@@ -1,0 +1,576 @@
+openapi: 3.0.3
+info:
+  title: CampusCare API (draft)
+  version: 0.1.0
+  description: 'Week 1 draft based on docs/api-contract.md. Planned API: these endpoints are not all implemented
+    yet.'
+servers:
+- url: http://localhost:8080/api/v1
+security:
+- bearerAuth: []
+paths:
+  /auth/register:
+    post:
+      summary: Register a student
+      tags:
+      - Auth
+      responses:
+        '201':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  user:
+                    $ref: '#/components/schemas/User'
+                  token:
+                    type: string
+        '422':
+          description: Validation failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                email:
+                  type: string
+                  format: email
+                password:
+                  type: string
+                  format: password
+                password_confirmation:
+                  type: string
+                  format: password
+              required:
+              - name
+              - email
+              - password
+              - password_confirmation
+  /auth/login:
+    post:
+      summary: Log in
+      tags:
+      - Auth
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  user:
+                    $ref: '#/components/schemas/User'
+                  token:
+                    type: string
+        '422':
+          description: Validation failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                email:
+                  type: string
+                  format: email
+                password:
+                  type: string
+                  format: password
+              required:
+              - email
+              - password
+  /auth/logout:
+    post:
+      summary: Log out
+      tags:
+      - Auth
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+        '401':
+          description: Missing or invalid token
+  /auth/me:
+    get:
+      summary: Current user
+      tags:
+      - Auth
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '401':
+          description: Missing or invalid token
+  /issues:
+    get:
+      summary: List issues visible to the user
+      tags:
+      - Issues
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Issue'
+        '401':
+          description: Missing or invalid token
+      parameters:
+      - name: status
+        in: query
+        schema:
+          type: string
+          enum:
+          - open
+          - in_progress
+          - resolved
+      - name: category
+        in: query
+        schema:
+          type: integer
+      - name: priority
+        in: query
+        schema:
+          type: string
+          enum:
+          - low
+          - medium
+          - high
+      - name: search
+        in: query
+        schema:
+          type: string
+      - name: page
+        in: query
+        schema:
+          type: integer
+    post:
+      summary: Create an issue (student, admin)
+      tags:
+      - Issues
+      responses:
+        '201':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Issue'
+        '401':
+          description: Missing or invalid token
+        '403':
+          description: Insufficient role permissions
+        '422':
+          description: Validation failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                title:
+                  type: string
+                description:
+                  type: string
+                category_id:
+                  type: integer
+                location:
+                  type: string
+                priority:
+                  type: string
+                  enum:
+                  - low
+                  - medium
+                  - high
+              required:
+              - title
+              - description
+              - category_id
+              - location
+              - priority
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                title:
+                  type: string
+                description:
+                  type: string
+                category_id:
+                  type: integer
+                location:
+                  type: string
+                priority:
+                  type: string
+                  enum:
+                  - low
+                  - medium
+                  - high
+                attachments[]:
+                  type: array
+                  items:
+                    type: string
+                    format: binary
+              required:
+              - title
+              - description
+              - category_id
+              - location
+              - priority
+  /issues/{id}:
+    get:
+      summary: Issue details
+      tags:
+      - Issues
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Issue'
+        '401':
+          description: Missing or invalid token
+        '403':
+          description: Insufficient role permissions
+        '404':
+          description: Resource does not exist
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+    patch:
+      summary: Update (staff, admin, or owner before assignment)
+      tags:
+      - Issues
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Issue'
+        '401':
+          description: Missing or invalid token
+        '403':
+          description: Insufficient role permissions
+        '404':
+          description: Resource does not exist
+        '422':
+          description: Validation failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                status:
+                  type: string
+                  enum:
+                  - in_progress
+                  - resolved
+                priority:
+                  type: string
+                  enum:
+                  - low
+                  - medium
+                  - high
+                assigned_to:
+                  type: integer
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+    delete:
+      summary: Delete (admin, or owner while open)
+      tags:
+      - Issues
+      responses:
+        '204':
+          description: Success
+        '401':
+          description: Missing or invalid token
+        '403':
+          description: Insufficient role permissions
+        '404':
+          description: Resource does not exist
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+  /issues/{id}/comments:
+    get:
+      summary: List comments, oldest first
+      tags:
+      - Comments
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Comment'
+        '401':
+          description: Missing or invalid token
+        '403':
+          description: Insufficient role permissions
+        '404':
+          description: Resource does not exist
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+    post:
+      summary: Add a comment
+      tags:
+      - Comments
+      responses:
+        '201':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Comment'
+        '401':
+          description: Missing or invalid token
+        '403':
+          description: Insufficient role permissions
+        '404':
+          description: Resource does not exist
+        '422':
+          description: Validation failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                body:
+                  type: string
+              required:
+              - body
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+  /issues/{id}/history:
+    get:
+      summary: Status and assignee history
+      tags:
+      - Comments
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+        '401':
+          description: Missing or invalid token
+        '403':
+          description: Insufficient role permissions
+        '404':
+          description: Resource does not exist
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+  /analytics/summary:
+    get:
+      summary: Issue totals (admin)
+      tags:
+      - Admin
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  total_issues:
+                    type: integer
+                  open:
+                    type: integer
+                  in_progress:
+                    type: integer
+                  resolved:
+                    type: integer
+                  avg_resolution_hours:
+                    type: number
+        '401':
+          description: Missing or invalid token
+        '403':
+          description: Insufficient role permissions
+  /analytics/by-category:
+    get:
+      summary: Counts by category (admin)
+      tags:
+      - Admin
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    category:
+                      type: string
+                    count:
+                      type: integer
+        '401':
+          description: Missing or invalid token
+        '403':
+          description: Insufficient role permissions
+  /categories:
+    get:
+      summary: List categories (access not yet decided)
+      tags:
+      - Admin
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    id:
+                      type: integer
+                    name:
+                      type: string
+      security: []
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+  schemas:
+    User:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        email:
+          type: string
+          format: email
+        role:
+          type: string
+          enum:
+          - student
+          - staff
+          - admin
+    Issue:
+      type: object
+      properties:
+        id:
+          type: integer
+        title:
+          type: string
+        description:
+          type: string
+        category_id:
+          type: integer
+        location:
+          type: string
+        priority:
+          type: string
+          enum:
+          - low
+          - medium
+          - high
+        status:
+          type: string
+          enum:
+          - open
+          - in_progress
+          - resolved
+        assigned_to:
+          type: integer
+          nullable: true
+    Comment:
+      type: object
+      properties:
+        id:
+          type: integer
+        body:
+          type: string
+    Error:
+      type: object
+      properties:
+        message:
+          type: string
+        errors:
+          type: object
+          additionalProperties:
+            type: array
+            items:
+              type: string
