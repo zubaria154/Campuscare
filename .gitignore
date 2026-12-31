@@ -18,3 +18,5 @@ storage/app/private/
 coverage/
 .DS_Store
 backups/
+
+/storage/framework/testing/
