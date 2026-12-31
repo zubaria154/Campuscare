@@ -29,6 +29,6 @@ vendor/bin/phpunit --do-not-cache-result --fail-on-skipped tests/Integration
 vendor/bin/phpunit --do-not-cache-result --fail-on-skipped
 ```
 
-The default configuration forces in-memory SQLite. The focused checks are part of the full suite. These cases adapt the earlier QA scenarios from PRs #10 and #16 to PR #22's session login, student approval, owner edits, status transitions and administrator deletion rules. They also check that rejected and repeated changes do not add duplicate audit records. The previous bearer-token suite uses a different contract and is not directly comparable.
+The test bootstrap forces in-memory SQLite and generates an ephemeral application key for these session checks. The focused checks are part of the full suite. These cases adapt the earlier QA scenarios from PRs #10 and #16 to PR #22's session login, student approval, owner edits, status transitions and administrator deletion rules. They also check that rejected and repeated changes do not add duplicate audit records. The previous bearer-token suite uses a different contract and is not directly comparable.
 
 The [integration workflow](../../.github/workflows/paul-integration.yml) runs only on pushes to this integration branch. Its disposable Compose job also exercises the existing account, report and repair Cypress specs and the team's two-client live-update check. The release and submission-document checks remain separate.

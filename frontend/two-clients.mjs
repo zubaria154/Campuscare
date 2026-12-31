@@ -108,7 +108,7 @@ try {
   await docs.locator('.swagger-ui .opblock').first().waitFor()
   const contract = await (await docs.request.get(url + '/api-docs/openapi.yaml')).text()
   const names = [...contract.matchAll(/^\s+operationId: (\w+)/gm)]
-  assert.equal(names.length, 37)
+  assert.equal(names.length, 42)
   assert.equal(await docs.locator('.swagger-ui .opblock').count(), names.length)
   console.log('PASS: Swagger UI rendered all', names.length, 'operations')
 } finally {
