@@ -6,6 +6,7 @@ use App\Http\Controllers\IssueCommentController;
 use App\Http\Controllers\IssueController;
 use App\Http\Controllers\IssueWorkflowController;
 use App\Http\Controllers\ListIssuesController;
+use App\Http\Controllers\NotificationController;
 use App\Models\Category;
 use App\Models\Department;
 use Illuminate\Support\Facades\Route;
@@ -22,6 +23,9 @@ Route::prefix('v1')->middleware('throttle:portal-api')->group(function () {
         Route::post('auth/logout', [AuthController::class, 'logout']);
         Route::middleware('can:portal')->group(function () {
             Route::patch('users/{user}/approve', [AuthController::class, 'approve'])->middleware('can:approve-students');
+            Route::get('notifications', [NotificationController::class, 'index']);
+            Route::patch('notifications/{id}/read', [NotificationController::class, 'read'])->whereUuid('id');
+            Route::post('broadcasting/auth', [NotificationController::class, 'authorizeChannel']);
             Route::get('categories', fn () => Category::where('is_active', true)->get(['id', 'name', 'default_priority']));
             Route::get('dashboard', [IssueAnalyticsController::class, 'dashboard']);
             Route::get('analytics/summary', [IssueAnalyticsController::class, 'summary']);
