@@ -4,6 +4,7 @@ namespace Tests\Integration;
 
 use App\Models\AuditLog;
 use App\Models\Category;
+use App\Models\Comment;
 use App\Models\Issue;
 use App\Models\User;
 use Illuminate\Database\Events\QueryExecuted;
@@ -221,5 +222,47 @@ class SessionIssueContractTest extends TestCase
         $this->assertSame('medium', $issue->refresh()->priority);
         $this->assertDatabaseEmpty('audit_logs');
         $this->assertDatabaseEmpty('notifications');
+    }
+
+    public function test_status_actor_target_and_resolution_time_are_server_managed(): void
+    {
+        $this->login('admin');
+        $report = Issue::factory()->create();
+        $this->patchJson("/api/v1/issues/{$report->id}/status", [
+            'status' => 'acknowledged', 'changed_by' => $report->reporter_id,
+            'target_hours' => 1, 'resolved_at' => now()->toISOString(),
+        ])->assertUnprocessable()->assertJsonValidationErrors(['changed_by', 'target_hours', 'resolved_at']);
+
+        $this->assertSame('submitted', $report->refresh()->status);
+        $this->assertDatabaseEmpty('issue_history');
+        $this->assertDatabaseEmpty('audit_logs');
+    }
+
+    public function test_comment_author_and_issue_come_from_the_session_and_route(): void
+    {
+        $report = Issue::factory()->create(['reporter_id' => $this->login()->id]);
+        $this->postJson("/api/v1/issues/{$report->id}/comments", [
+            'body' => 'Following up.', 'issue_id' => 999, 'user_id' => 999,
+        ])->assertUnprocessable()->assertJsonValidationErrors(['issue_id', 'user_id']);
+        $this->assertDatabaseEmpty('comments');
+    }
+
+    public function test_student_comments_hide_invalid_parent_links_without_hiding_valid_replies(): void
+    {
+        $report = Issue::factory()->create(['reporter_id' => $this->login()->id]);
+        $comments = Comment::factory()->state(['issue_id' => $report->id]);
+        $internal = $comments->create(['is_internal' => true, 'body' => 'Hidden note']);
+        $other = Comment::factory()->create(['body' => 'Different report']);
+        $visible = $comments->create();
+        foreach ([$internal, $other, $visible] as $parent) {
+            $comments->create(['parent_id' => $parent->id]);
+        }
+
+        $this->getJson("/api/v1/issues/{$report->id}/comments")->assertOk()
+            ->assertJsonPath('total', 4)->assertJsonPath('data.0.parent_id', $visible->id)
+            ->assertJsonPath('data.0.parent.id', $visible->id)
+            ->assertJsonPath('data.1.parent', null)->assertJsonPath('data.1.parent_id', null)
+            ->assertJsonPath('data.2.parent', null)->assertJsonPath('data.2.parent_id', null)
+            ->assertDontSee('Hidden note')->assertDontSee('Different report');
     }
 }

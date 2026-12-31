@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Resources\IssueResource;
+use App\Models\Comment;
 use App\Models\Issue;
 use App\Services\ReportUpdates;
 use App\Models\User;
@@ -30,6 +31,9 @@ class RepairController
             'department_id' => 'required_if:status,assigned|prohibited_unless:status,assigned|integer',
             'assigned_to' => 'required_if:status,assigned|prohibited_unless:status,assigned|integer',
             'note' => 'nullable|string|max:1000',
+            'changed_by' => 'missing',
+            'target_hours' => 'missing',
+            'resolved_at' => 'missing',
         ]);
         return DB::transaction(function () use ($request, $issue, $data) {
             $row = Issue::lockForUpdate()->findOrFail($issue->id);
@@ -74,7 +78,7 @@ class RepairController
         $query = $issue->comments()->with([
             'author:id,name,role',
             'parent' => function ($q) use ($issue, $request) {
-                $q->where('issue_id', $issue->id)->select(['id','body','user_id'])->with('author:id,name,role');
+                $q->where('issue_id', $issue->id)->select(['id','body','user_id','is_internal'])->with('author:id,name,role');
                 if ($request->user()->role === 'student') {
                     $q->where('is_internal', false);
                 }
@@ -83,13 +87,30 @@ class RepairController
         if ($request->user()->role === 'student') {
             $query->where('is_internal', false);
         }
-        return $query->orderByDesc('id')->paginate(20, ['id', 'parent_id', 'user_id', 'body', 'is_internal', 'created_at']);
+        $page = $query->orderByDesc('id')->paginate(20, ['id', 'parent_id', 'user_id', 'body', 'is_internal', 'created_at']);
+        // A legacy reply can refer to another issue or audience. Hide the link as well as the text.
+        return $page->through(function (Comment $comment) {
+            $parent = $comment->parent;
+            if (!$parent || (bool) $parent->is_internal !== (bool) $comment->is_internal) {
+                $comment->parent_id = null;
+                $comment->setRelation('parent', null);
+            } else {
+                $parent->makeHidden('is_internal');
+            }
+            return $comment;
+        });
     }
 
     public function postComment(Request $request, Issue $issue)
     {
         Gate::authorize('view', $issue);
-        $data = $request->validate(['body' => 'required|string|max:3000', 'is_internal' => 'sometimes|boolean', 'parent_id' => 'nullable|integer|min:1']);
+        $data = $request->validate([
+            'body' => 'required|string|max:3000',
+            'is_internal' => 'sometimes|boolean',
+            'parent_id' => 'nullable|integer|min:1',
+            'user_id' => 'missing',
+            'issue_id' => 'missing',
+        ]);
         $internal = $request->boolean('is_internal');
         abort_if($internal && $request->user()->role === 'student', 403, 'Only staff and administrators can write internal notes.');
         return DB::transaction(function () use ($issue, $request, $data, $internal) {
