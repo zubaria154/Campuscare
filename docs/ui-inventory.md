@@ -10,7 +10,7 @@ This lists the pages, components and stores of the Vue client in `frontend/src`.
 | `/register` | `RegisterView` | Signed out | `GET /departments`, `POST /auth/register` | 02 |
 | `/reports` | `ReportListView` | All roles | `GET /issues?page=` | 03, 13 |
 | `/reports/new` | `ReportFormView` | Students | `GET /categories`, `POST /issues` | 04, 14 |
-| `/reports/:id` | `ReportDetailView` | All roles, if the API allows the report | `GET /issues/{id}`, signed photo link | 05, 24 |
+| `/reports/:id` | `ReportDetailView` | All roles, if the API allows the report | `GET /issues/{id}`, signed photo link, `GET` and `POST /issues/{id}/comments` | 05, 09, 24 |
 | `/no-access` | `NoAccessView` | Signed in | None | None |
 | Any other | `NotFoundView` | Everyone | None | None |
 
@@ -29,6 +29,9 @@ Page access is set once in `router/index.js` with `meta.roles` and `meta.guest`.
 | `PhotoPicker` | Add, preview, change and remove one photo |
 | `IssuePhoto` | Loads a private photo with the session token |
 | `StatusBadge` | Issue status |
+| `CommentThread` | Comments with their replies, and the form to add one. `internal` shows staff notes instead. |
+| `CommentItem` | One comment with its author, role and time |
+| `CommentForm` | Text box for a comment, reply or note. It keeps the text if sending fails. |
 
 ## Stores
 
@@ -38,6 +41,12 @@ Page access is set once in `router/index.js` with `meta.roles` and `meta.guest`.
 | `categories` | Active categories, loaded once |
 | `reportDraft` | The unfinished report. It survives page changes and a new sign-in, but not a reload. |
 
+## Composables
+
+| Composable | Purpose |
+| --- | --- |
+| `useComments` | Loads and posts the comments of one issue, split into public comments and internal notes |
+
 ## Shared styles
 
 Colours come from the wireframes and are defined once in `assets/app.css`: `ink`, `action`, `muted`, `line`, `edge`, `tint`, `page` and `danger`. The shared classes are `control` for inputs, `panel` for cards and `text-link` for links.
@@ -46,4 +55,5 @@ Colours come from the wireframes and are defined once in `assets/app.css`: `ink`
 
 - **Building and floor** are text fields, because the API has no list of buildings.
 - **Photos** are resized to a JPEG in the browser, because the API accepts at most 750 KB.
-- **Not built yet:** search and filters, following, comments, ratings, notifications, editing, staff and admin pages.
+- **Replies** appear one level deep, under the comment that started the thread.
+- **Not built yet:** search and filters, following, live updates, ratings, notifications, editing, staff and admin pages.
