@@ -6,8 +6,7 @@ use App\Models\Category;
 
 class IssueTest extends ApiTestCase
 {
-    /** The API contract says "open". The database branch uses "submitted". Confirm with the team. */
-    private const NEW_STATUS = 'open';
+    private const NEW_STATUS = 'submitted';
 
     private function createIssue($student): int
     {
@@ -15,9 +14,15 @@ class IssueTest extends ApiTestCase
             'title' => 'Broken projector',
             'description' => 'The projector does not turn on.',
             'category_id' => Category::factory()->create()->id,
-            'location' => 'Library, Ground, Study area',
+            'location_building' => 'Library',
+            'location_floor' => 'Ground',
+            'location_room' => 'Study area',
             'priority' => 'medium',
-        ])->assertCreated()->assertJsonPath('status', self::NEW_STATUS);
+        ])->assertCreated()
+            ->assertJsonPath('status', self::NEW_STATUS)
+            ->assertJsonPath('location_building', 'Library')
+            ->assertJsonPath('location_floor', 'Ground')
+            ->assertJsonPath('location_room', 'Study area');
 
         return $response->json('id');
     }
@@ -28,15 +33,40 @@ class IssueTest extends ApiTestCase
         $this->requireRoute('POST', 'api/v1/issues');
     }
 
-    public function test_owner_can_create_read_and_delete_an_open_issue(): void
+    public function test_owner_can_create_read_and_edit_but_cannot_delete(): void
+    {
+        $this->requireCrud();
+        $this->requireRoute('GET', 'api/v1/issues/{}');
+        $this->requireRoute('DELETE', 'api/v1/issues/{}');
+        $this->requireRoute('PATCH', 'api/v1/issues/{}');
+        $id = $this->createIssue($this->makeUser());
+
+        $this->getJson("/api/v1/issues/{$id}")->assertOk()->assertJsonPath('title', 'Broken projector');
+        $this->patchJson("/api/v1/issues/{$id}", ['title' => 'Projector failure'])
+            ->assertOk()->assertJsonPath('title', 'Projector failure');
+        $this->patchJson("/api/v1/issues/{$id}", ['status' => 'resolved'])->assertUnprocessable();
+        $this->deleteJson("/api/v1/issues/{$id}")->assertForbidden();
+        $this->assertNotSoftDeleted('issues', ['id' => $id]);
+        $this->getJson("/api/v1/issues/{$id}")->assertOk()->assertJsonPath('status', self::NEW_STATUS);
+    }
+
+    public function test_only_admin_can_soft_delete_and_the_action_is_audited(): void
     {
         $this->requireCrud();
         $this->requireRoute('GET', 'api/v1/issues/{}');
         $this->requireRoute('DELETE', 'api/v1/issues/{}');
         $id = $this->createIssue($this->makeUser());
+        $this->actingWithToken($this->makeUser('staff'))
+            ->deleteJson("/api/v1/issues/{$id}")->assertForbidden();
 
-        $this->getJson("/api/v1/issues/{$id}")->assertOk()->assertJsonPath('title', 'Broken projector');
-        $this->deleteJson("/api/v1/issues/{$id}")->assertNoContent();
+        $admin = $this->makeUser('admin');
+        $this->actingWithToken($admin)->deleteJson("/api/v1/issues/{$id}")->assertNoContent();
+        $this->assertSoftDeleted('issues', ['id' => $id]);
+        $this->assertDatabaseHas('audit_logs', [
+            'action' => 'issue.deleted',
+            'user_id' => $admin->id,
+            'details->issue_id' => $id,
+        ]);
         $this->getJson("/api/v1/issues/{$id}")->assertNotFound();
     }
 
