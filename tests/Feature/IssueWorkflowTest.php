@@ -61,7 +61,9 @@ class IssueWorkflowTest extends TestCase
         $this->assertSame([null, ...array_slice($steps, 0, -1)], array_column($history, 'old_status'));
         $this->assertSame([$student->id, $admin->id, $admin->id, $staff->id, $staff->id, $admin->id],
             array_column($history, 'changed_by'));
-        $this->assertDatabaseCount('audit_logs', 5);
+        $this->assertSame([
+            'issue.updated', 'issue.acknowledged', 'issue.assigned', 'issue.in_progress', 'issue.resolved', 'issue.closed',
+        ], AuditLog::orderBy('id')->pluck('action')->all());
         $this->assertSame($staff->id, AuditLog::where('action', 'issue.assigned')->sole()->details['assigned_to']);
 
         $this->signInAs($student);

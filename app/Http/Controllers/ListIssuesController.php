@@ -2,9 +2,11 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\IssueStatus;
 use App\Http\Requests\ListIssuesRequest;
 use App\Http\Resources\IssueListResource;
 use App\Models\Issue;
+use App\Support\IssueQueue;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
@@ -15,8 +17,8 @@ class ListIssuesController
     {
         $user = $request->user();
         $issues = match ($user->role) {
-            'student' => $user->reports(),
-            'staff' => $user->assignments(),
+            'student' => $user->reports()->getQuery(),
+            'staff' => $user->assignments()->getQuery(),
             'admin' => Issue::query(),
             default => abort(403),
         };
@@ -31,11 +33,13 @@ class ListIssuesController
                 $issues->where($field, $filters[$field]);
             }
         }
-        if (isset($filters['building'])) {
-            $issues->where('location_building', $filters['building']);
+        IssueQueue::filter($issues, $filters);
+        $active = isset($filters['status_group']);
+        if ($active || isset($filters['unassigned'])) {
+            $issues->whereNotIn('status', IssueStatus::FINISHED);
         }
         if (isset($filters['unassigned'])) {
-            $issues->whereNull('assigned_to')->whereNotIn('status', ['resolved', 'closed']);
+            $issues->whereNull('assigned_to');
         }
 
         $viewer = fn (Builder $followers) => $followers->whereKey($user->id);
@@ -77,13 +81,17 @@ class ListIssuesController
             });
         }
 
-        $sort = $filters['sort'] ?? 'newest';
-        if ($sort === 'priority') {
-            $issues->orderByRaw("CASE priority WHEN 'high' THEN 1 WHEN 'medium' THEN 2 ELSE 3 END");
+        // The active list opens in dashboard order. Explicit sorts keep their original tie-breaks.
+        $sort = $filters['sort'] ?? null;
+        if ($active && $sort === null) {
+            IssueQueue::byPriority($issues);
+        } elseif ($sort === 'priority') {
+            IssueQueue::byPriority($issues, 'desc');
+        } else {
+            $direction = $sort === 'oldest' ? 'asc' : 'desc';
+            $issues->orderBy('created_at', $direction)->orderBy('id', $direction);
         }
-        $direction = $sort === 'oldest' ? 'asc' : 'desc';
-        $page = $issues->orderBy('created_at', $direction)->orderBy('id', $direction)
-            ->paginate((int) ($filters['per_page'] ?? 20), ['*'], 'page', (int) ($filters['page'] ?? 1))
+        $page = $issues->paginate((int) ($filters['per_page'] ?? 20), ['*'], 'page', (int) ($filters['page'] ?? 1))
             ->appends($filters);
 
         return IssueListResource::collection($page);

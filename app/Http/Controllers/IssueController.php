@@ -6,12 +6,14 @@ use App\Enums\IssueStatus;
 use App\Http\Requests\IssueRequest;
 use App\Http\Resources\IssueResource;
 use App\Models\Attachment;
+use App\Models\AuditLog;
 use App\Models\Category;
 use App\Models\Issue;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
+use RuntimeException;
 
 class IssueController
 {
@@ -63,7 +65,19 @@ class IssueController
         return DB::transaction(function () use ($request, $issue) {
             $current = Issue::lockForUpdate()->findOrFail($issue->id);
             Gate::authorize('update', $current);
-            $current->update($request->validated());
+            $current->fill($request->validated());
+            // Capture field names before saving so timestamps and report contents stay out of the log.
+            $fields = array_keys($current->getDirty());
+            if ($fields !== []) {
+                throw_unless($current->save(), RuntimeException::class, 'Issue edit was cancelled.');
+                $log = AuditLog::forceCreate([
+                    'user_id' => $request->user()->id,
+                    'action' => 'issue.updated',
+                    'details' => ['issue_id' => $current->id, 'status' => $current->status, 'fields' => $fields],
+                ]);
+                throw_unless($log->exists, RuntimeException::class, 'Issue audit was cancelled.');
+            }
+
             return response()->json(new IssueResource($current));
         });
     }

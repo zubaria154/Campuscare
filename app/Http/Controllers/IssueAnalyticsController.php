@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Enums\IssueStatus;
 use App\Models\Issue;
+use App\Support\IssueQueue;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -44,9 +45,8 @@ class IssueAnalyticsController
 
         $metrics['rating_count'] = (int) $ratings->qty;
         $metrics['rating'] = $ratings->qty ? round((float) $ratings->average, 2) : null;
-        $metrics['queue'] = (clone $issues)->whereNotIn('status', ['resolved', 'closed'])
-            ->orderByRaw("CASE priority WHEN 'high' THEN 1 WHEN 'medium' THEN 2 ELSE 3 END")
-            ->oldest()->orderBy('id')->limit(8)->toBase()
+        $active = (clone $issues)->whereNotIn('status', IssueStatus::FINISHED);
+        $metrics['queue'] = IssueQueue::byPriority($active)->limit(8)->toBase()
             ->get(['id', 'title', 'priority', 'status', 'location_building', 'location_room']);
 
         if ($request->user()->role === 'admin') {
@@ -63,29 +63,14 @@ class IssueAnalyticsController
     {
         $user = $request->user();
         abort_unless($user->role === 'admin' || ($allowStaff && $user->role === 'staff'), 403);
-        $filters = $request->validate([
-            'days' => 'sometimes|required|integer|in:0,7,30,90',
-            'department_id' => 'bail|sometimes|required|integer|min:1|exists:departments,id',
-            'building' => 'sometimes|required|string|max:255',
-        ]);
+        $filters = $request->validate(IssueQueue::FILTER_RULES);
 
         // Scope before every count, review aggregate and queue query, including subqueries.
         $issues = Issue::query();
         if ($user->role === 'staff') {
             $issues->where('issues.assigned_to', $user->id);
         }
-        if (isset($filters['department_id'])) {
-            $issues->where('issues.department_id', $filters['department_id']);
-        }
-        if (isset($filters['building'])) {
-            $issues->where('issues.location_building', $filters['building']);
-        }
-        $days = (int) ($filters['days'] ?? 0);
-        if ($days > 0) {
-            $end = today('UTC')->addDay();
-            $issues->where('issues.created_at', '>=', $end->copy()->subDays($days))
-                ->where('issues.created_at', '<', $end);
-        }
+        IssueQueue::filter($issues, $filters);
 
         return $issues;
     }
@@ -106,8 +91,8 @@ class IssueAnalyticsController
 
         // A missing duration excludes a repair from timing metrics, never from its status count.
         $timings = $issues->select('status', 'target_hours')
-            ->selectRaw("CASE WHEN status IN ('resolved', 'closed') AND resolved_at >= created_at
-                THEN $seconds END AS duration");
+            ->selectRaw("CASE WHEN status IN (?, ?) AND resolved_at >= created_at
+                THEN $seconds END AS duration", IssueStatus::FINISHED);
         $rows = DB::query()->fromSub($timings, 'timings')->groupBy('status')->selectRaw("
             status, COUNT(*) AS qty, COUNT(duration) AS measured, SUM(duration) AS seconds_total,
             COUNT(CASE WHEN duration IS NOT NULL THEN target_hours END) AS eligible,
@@ -119,7 +104,7 @@ class IssueAnalyticsController
             $statuses[$row->status] = (int) $row->qty;
         }
         $total = array_sum($statuses);
-        $resolved = $statuses['resolved'] + $statuses['closed'];
+        $resolved = array_sum(array_map(fn ($status) => $statuses[$status], IssueStatus::FINISHED));
         $measured = $rows->sum('measured');
         $eligible = $rows->sum('eligible');
         $met = $rows->sum('met');

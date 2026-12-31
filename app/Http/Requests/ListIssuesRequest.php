@@ -4,6 +4,7 @@ namespace App\Http\Requests;
 
 use App\Enums\IssueStatus;
 use App\Enums\Priority;
+use App\Support\IssueQueue;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -18,13 +19,13 @@ class ListIssuesRequest extends FormRequest
 
     public function rules(): array
     {
-        $rules = [
+        $rules = IssueQueue::FILTER_RULES + [
             'q' => ['sometimes', 'required', 'string', 'max:100'],
-            'building' => ['sometimes', 'required', 'string', 'max:255'],
             'unassigned' => ['sometimes', 'required', 'integer', 'in:1'],
             'location' => ['sometimes', 'required', 'string', 'max:100'],
             'category_id' => ['bail', 'sometimes', 'required', 'integer', 'min:1', 'exists:categories,id'],
             'status' => ['sometimes', 'required', 'string', Rule::enum(IssueStatus::class)],
+            'status_group' => ['sometimes', 'required', 'string', 'in:active', 'prohibits:status'],
             'priority' => ['sometimes', 'required', 'string', Rule::enum(Priority::class)],
             // Both the day and the exclusive next-day bound must be valid MySQL dates.
             'date' => ['bail', 'sometimes', 'required', 'date_format:Y-m-d', 'after_or_equal:1000-01-01', 'before:9999-12-31'],

@@ -11,6 +11,8 @@ enum IssueStatus: string
     case Resolved = 'resolved';
     case Closed = 'closed';
 
+    public const FINISHED = [self::Resolved->value, self::Closed->value];
+
     public function next(): ?self
     {
         return match ($this) {
