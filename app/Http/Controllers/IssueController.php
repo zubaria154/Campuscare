@@ -12,31 +12,9 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Validation\Rule;
 
 class IssueController
 {
-    public function index(Request $request)
-    {
-        if ($request->query('status') === 'open') {
-            $request->merge(['status' => 'submitted']);
-        }
-        $filters = $request->validate([
-            'status' => [Rule::enum(IssueStatus::class)],
-            'priority' => ['in:low,medium,high'],
-            'category_id' => ['integer'],
-        ]);
-        $user = $request->user();
-        $issues = match ($user->role) {
-            'student' => $user->reports(),
-            'staff' => $user->assignments(),
-            'admin' => Issue::query(),
-            default => abort(403),
-        };
-
-        return IssueResource::collection($issues->where($filters)->latest('id')->paginate(20)->withQueryString());
-    }
-
     public function store(IssueRequest $request)
     {
         $file = $request->file('photo');
