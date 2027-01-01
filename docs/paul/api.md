@@ -2,6 +2,9 @@
 
 This reference describes the Laravel API on Paul's branch including the guest response fix built on [#20](https://github.com/zubaria154/Campuscare/pull/20). The [OpenAPI 3.0.3 file](openapi.yaml) describes 22 method/path combinations across 17 paths. [Install the backend](installation.md) or [run the Postman collection](testing.md).
 
+**Feedback branch** · [Reporter ratings](#feedback-and-ratings) add one operation to that baseline,
+bringing the total to 23 operations on 18 paths. See the [current verification results](testing.md#feedback-verification).
+
 ## Start a session
 
 Use `http://127.0.0.1:8184/api/v1` for the local demo. All paths below are relative to this base. Send `Accept: application/json` and use `Content-Type: application/json` for JSON writes. Supply `Authorization: Bearer <token>` on every protected request. Keep the token private. A signed-out request to a protected endpoint returns HTTP 401 with `{"message":"Unauthenticated."}` even when the client sends `Accept: */*` or omits the header. The API does not redirect to a login page. Use the returned account ID and lookup IDs instead of hard-coding IDs.
