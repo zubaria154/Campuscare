@@ -1,34 +1,33 @@
-# CampusCare • Database and API handoff
+# CampusCare database and API handoff
 
-**Paul (Do Sian Pau) · Database and backend · Project Week 4 · 30 December 2026**
+**Paul (Do Sian Pau) · Database and backend · Week 4 · 1 January 2027**
 
-[Install the backend](installation.md) · [Read the API reference](api.md) · [Run the tests](testing.md) · [OpenAPI 3.0.3](openapi.yaml) · [Postman collection](campuscare.postman_collection.json)
+[ERD](../database-erd.md) · [Week 3 workflow](../issue-api-week3.md) · [Installation](installation.md) · [API guide](api.md) · [Test instructions](testing.md) · [Postman collection](campuscare.postman_collection.json)
 
-This is the release documentation and API evidence for the four-week assignment (brief pp. 5–6 and 8). This branch builds on [PR #20](https://github.com/zubaria154/Campuscare/pull/20). It updates how Laravel handles API exceptions and adds [regression tests](../../tests/Feature/ApiGuestResponseTest.php). Application routes, migrations and seed data are unchanged.
+## Which API to use
 
-## Start here
+The [group baseline](https://github.com/zubaria154/Campuscare/tree/322554685b273e4a6e6f36f1afca88c5a5593720) includes the issue workflow, search, dashboards, audit logging, guest response fix and [QA corrections in #28](https://github.com/zubaria154/Campuscare/pull/28). Its [OpenAPI document](openapi.yaml) describes 22 operations on 17 paths.
 
-1. For a clean demonstration, use the [installation guide](installation.md). Start with an empty database, use the optional classroom seeder and check the table counts before making requests.
-2. To test without keeping a database, install the locked PHP dependencies in a fresh checkout. Run `CHECK_SWAGGER_UI=1 bash docs/paul/verify.sh` with the [test prerequisites](testing.md). The collection signs in as three roles. The automated test uses temporary credentials.
-3. For integration, compare the [documented issue filters](api.md#filters-dashboard-and-sla) with [PR #17](https://github.com/zubaria154/Campuscare/pull/17). Keep one shared specification after review. Repeat the checks on the combined project before release.
+[Tang’s proposed #27](https://github.com/zubaria154/Campuscare/pull/27) adds a personal inbox, UUID-based read acknowledgement and private channel authorization. The [preview specification](openapi-pr27.yaml) references the shared operations and adds three more. It requires the same six migrations. This branch contains only the documentation and verification changes. To check the proposed backend, follow [the separate checkout instructions](testing.md#check-the-two-snapshots-independently).
 
 ## Verification
 
-The [PR #20 baseline run](https://github.com/zubaria154/Campuscare/actions/runs/52672370703/job/163006473485) on [86b4ae9](https://github.com/zubaria154/Campuscare/commit/86b4ae9a0504abf6b0455370c474f829449e7699) used a new MySQL 8.4.13 database, PHP 8.3.6 and Laravel 12.78.0 on GitHub Actions. The API checks used a restricted database account. The regression and recovery checks used a second isolated instance.
+All four jobs passed in [GitHub Actions run 53065382571](https://github.com/zubaria154/Campuscare/actions/runs/53065382571) using the handoff files from [4478be1](https://github.com/zubaria154/Campuscare/commit/4478be1ef80e750855a26b5aa74747b47d97f9cd). The jobs tested two pinned application snapshots on disposable MySQL 8.4.13 instances with Laravel 12.78.0 and PHP 8.3.6. The temporary workflow only ran on this branch. The commands in [testing.md](testing.md) reproduce the checks without that workflow.
 
-| Check | Observed result |
-| --- | --- |
-| Fresh installation | Six migrations, 14 tables including two framework tables, five users, two departments, seven categories, seven reports and 27 history entries |
-| Laravel routes and Swagger Parser | 17 paths, 22 method/path pairs. Every documented operation had a successful response |
-| Swagger UI 5.36.0 | Chrome 158 rendered all 22 operations. Execute returned 200 for health, 200 for both departments and 401 for a guest requesting issues |
-| Postman via Newman 6.2.3 | 53 requests, 93 assertions, zero failures. Checked 51 JSON responses, one byte-matched PNG and one empty 204 response |
-| Queue and reporting | Four active reports in dashboard order, one submitted report for the legacy open alias, two of three eligible repairs within SLA |
-| Edit audit | Two changed fields in two separate successful edits. No extra entry for a retry or rejected edit. No test tokens remained |
-| MySQL PHPUnit | 69 tests passed, 646 assertions. The schema verifier checked 18 foreign keys, 17 expected indexes, search, queue plans and rollback |
-| Backup and restore | Data matched across 14 tables and the private photo matched byte for byte. Source data stayed unchanged |
-| Local SQLite, PHP 8.4.29 | 69 tests passed, 646 assertions. The isolated API run also passed all 53 requests and 93 assertions |
-| Local SQLite with proposed QA cases | 78 tests passed, 707 assertions. A separate copy included only the three API test files from [PR #16](https://github.com/zubaria154/Campuscare/pull/16) at `9b78fda`. Those files are excluded from this branch |
+| Check | develop at `3225546` | PR #27 at `ffe2bc8` |
+| --- | --- | --- |
+| MySQL PHPUnit | [83 tests, 730 assertions](https://github.com/zubaria154/Campuscare/actions/runs/53065382571/job/164320057548) | [87 tests, 757 assertions](https://github.com/zubaria154/Campuscare/actions/runs/53065382571/job/164320057980) |
+| Postman via Newman 6.2.3 | [53 requests, 93 assertions](https://github.com/zubaria154/Campuscare/actions/runs/53065382571/job/164320058014) | [63 requests, 106 assertions](https://github.com/zubaria154/Campuscare/actions/runs/53065382571/job/164320057940) |
+| Successful operations compared with Laravel and both OpenAPI files | 22 of 22 | 25 of 25 |
+| Response validation | 51 JSON responses, 1 PNG, 1 empty response | 59 JSON responses, 1 PNG, 3 empty responses |
+| Swagger UI in Chrome 158 | 22 operations rendered, 3 live reads | 25 operations rendered, 4 live reads |
 
-**Client compatibility.** The [initial browser run](https://github.com/zubaria154/Campuscare/actions/runs/52672116686) returned 500 for a signed-out issue list. A local probe reproduced 500 with `Accept: */*` and 401 with `Accept: application/json`. The local Swagger client requests JSON explicitly. The final browser run verified 401. On this fix branch, Laravel skips the web login redirect for API requests and renders API exceptions as JSON. The [HTTP checks](verify.sh) also test wildcard and missing headers directly so Swagger’s settings cannot hide a regression.
+Both builds passed the populated database upgrade, seeding, rollback, search and queue checks. The verifier checked 12 application tables, 100 application columns, 18 foreign keys and 17 expected indexes. Recovery matched all 14 tables including the framework tables and restored the private report photo byte for byte. The source stayed unchanged.
 
-The API run exercises an isolated backend. It does not measure code coverage, exercise the integrated Vue application or establish deployment readiness. The QA comparison uses Tang’s proposed corrections to the tests in [PR #10](https://github.com/zubaria154/Campuscare/pull/10).
+Swagger UI executed health and department requests (200), a signed-out issue request (401) and, on the preview, a signed-out inbox request (401). Separate HTTP checks confirmed a JSON 401 with a wildcard or absent Accept header. The collection verified that only changed edits produced an audit entry and that logout left no active test tokens.
+
+The preview also checked that students receive no private staff note, another account cannot acknowledge their notification, repeated reads change the count only once and only the caller’s private channel can be authorized. The test used local channel signing and discarded queued pushes. Live WebSocket delivery between browsers, deployment and code coverage require separate checks.
+
+## Earlier evidence
+
+The [original #21 run](https://github.com/zubaria154/Campuscare/actions/runs/52676575142) verified the wildcard fix on the earlier backend. The two snapshots tested above include the integrated QA cases and the optional notification implementation respectively.

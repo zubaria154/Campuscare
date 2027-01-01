@@ -1,6 +1,6 @@
 # CampusCare API reference
 
-This reference describes the Laravel API on Paul's branch including the guest response fix built on [#20](https://github.com/zubaria154/Campuscare/pull/20). The [OpenAPI 3.0.3 file](openapi.yaml) describes 22 method/path combinations across 17 paths. [Install the backend](installation.md) or [run the Postman collection](testing.md).
+The [current specification](openapi.yaml) covers the 22 operations on 17 paths in the group’s [develop snapshot](https://github.com/zubaria154/Campuscare/tree/322554685b273e4a6e6f36f1afca88c5a5593720). The [PR #27 preview](openapi-pr27.yaml) references those paths and adds three proposed operations. [Install the backend](installation.md) or [run the Postman collection](testing.md).
 
 ## Start a session
 
@@ -112,4 +112,16 @@ For calculation rules and examples see [issue analytics](../issue-api-week4.md) 
 
 Read `message` and any field-specific `errors`. A 401 means the user needs valid credentials. A 403 indicates insufficient access, inactive status or an invalid signed URL. A 404 indicates a missing resource. On 409 refresh the current state before retrying. Correct invalid fields on 422. Respect the retry interval on 429. The portal limit is 60 requests per minute by user ID or IP, with an additional 10 credential requests per minute per IP for registration and login. Health is outside these limits.
 
-This branch follows the [group routes](../../routes/api.php), [issue fixes](https://github.com/zubaria154/Campuscare/pull/19) and the six-stage workflow in [Tang's proposed contract](https://github.com/zubaria154/Campuscare/pull/17). When consolidating the group specification, include `status_group`, `days` and `department_id` on GET /issues, keep the submitted-only alias and test both GET responses with identical filters. [Phyu's client](https://github.com/zubaria154/Campuscare/pull/15) uses the signed photo and comment APIs. [Agee's QA tests](https://github.com/zubaria154/Campuscare/pull/10) and [Tang's proposed changes](https://github.com/zubaria154/Campuscare/pull/16) remain on their own branches.
+The [group contract](../api-contract.md) and its [regression tests](../../tests/Feature/IssueTest.php) agree on the initial status of `submitted` and admin-only deletion following [PR #28](https://github.com/zubaria154/Campuscare/pull/28). The verification script checks both the team and handoff operation lists against the Laravel routes.
+
+## Proposed inbox and channel access
+
+[Tang’s PR #27](https://github.com/zubaria154/Campuscare/pull/27) at `ffe2bc8` adds these operations for active portal accounts. They use the existing notifications table. They are absent from `develop` at `3225546`.
+
+| Method and path | Expected response |
+| --- | --- |
+| GET /notifications | 200 with `data`, `unread_count` and `has_more`. Use `page` from 1. Each page holds at most 20 entries |
+| PATCH /notifications/{id}/read | Pass the caller’s notification UUID. Repeating the request still returns 204. A missing or another user's notification returns 404 |
+| POST /broadcasting/auth | Send a valid `socket_id` and `channel_name` in the form `private-users.<own user ID>`. Returns 200 with `auth` when configured, 403 for another user, 422 for invalid input or 503 when broadcasting is disabled |
+
+Treat the channel response as sensitive. A refresh signal tells the client to fetch current data through the authenticated API. Internal notes must never appear in a student’s inbox. See the [Week 3 examples](../issue-api-week3.md#proposed-notifications-in-pr-27) and [storage rules](../database-erd.md#notification-storage-proposed-in-pr-27).

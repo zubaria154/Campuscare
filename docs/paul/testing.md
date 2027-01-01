@@ -21,9 +21,30 @@ The script starts a temporary MySQL 8.4 container on a loopback-only port. It ch
 | `vendor/bin/phpunit --do-not-cache-result` | Default backend tests using in-memory SQLite |
 | `bash scripts/test-week5.sh` | Separate MySQL 8.4 schema, PHPUnit and restore drill. Requires Docker, mysql, mysqldump, tar and gzip. See [recovery prerequisites](../database-week5.md#run-the-checks) |
 
-The [branch workflow](../../.github/workflows/paul-api-handoff.yml) runs the MySQL browser and contract checks followed by the independent database and recovery script. It runs on pushes to `docs/paul-database-api-handoff` and `fix/paul-api-guest-json` unless only Markdown files under `docs/paul/` changed. It has read-only repository access.
+The [runner](verify.sh) detects the notification controller and validates the complete Laravel route list against both specifications. A partially installed API fails the comparison. The test uses a restricted database account on a disposable server. Always start with the matching locked PHP dependencies.
 
-Before running the collection, the script sends two guest requests directly to `GET /api/v1/issues`. One sends `Accept: */*` and the other omits `Accept`. Both must return a JSON 401 with the unauthenticated message. These checks run separately from the 53 Postman requests and the three Swagger UI checks.
+### Check the two snapshots independently
+
+Run the commands above on this branch for the 22-operation baseline. To verify [Tang’s proposed changes](https://github.com/zubaria154/Campuscare/pull/27) without switching branches, start from the root of this branch in a clean checkout. The following creates a separate temporary directory and checks the exact reviewed commit. It copies only the handoff files into that directory.
+
+```bash
+(
+  set -eu
+  preview=$(mktemp -d)
+  git clone --no-checkout https://github.com/zubaria154/Campuscare.git "$preview/app"
+  git -C "$preview/app" checkout --detach ffe2bc8ea7a7b64070bf118b90e94b407708c2a8
+  cp -R docs/paul/. "$preview/app/docs/paul/"
+  cd "$preview/app"
+  test -f app/Http/Controllers/NotificationController.php
+  composer install --no-interaction --prefer-dist
+  CHECK_SWAGGER_UI=1 bash docs/paul/verify.sh
+  bash scripts/test-week5.sh
+)
+```
+
+The automated preview uses an ephemeral signing secret and Laravel's null queue. It verifies channel authorization locally and discards queued pushes. No Pusher subscription or live WebSocket connection is needed. A separate staging test is required for delivery between browsers.
+
+Before running the collection, the script sends two guest requests directly to `GET /api/v1/issues`. One sends `Accept: */*` and the other omits `Accept`. Both must return a JSON 401 with the unauthenticated message. These checks run separately from Postman and Swagger UI.
 
 ## 2. Inspect the Postman collection
 
@@ -32,8 +53,8 @@ The [Postman v2.1 collection](campuscare.postman_collection.json) runs through N
 1. Import the collection in a private local Postman workspace. Keep the default origin `http://127.0.0.1:8184` and the API base `{{origin}}/api/v1`.
 2. Create a local environment and set the private value of `demoPassword` to the temporary classroom password used while seeding. Use a hex password from `openssl rand -hex 20` when setting up the demo so JSON interpolation needs no escaping. Do not sync, export or commit this value.
 3. Set Postman's working directory to a private temporary folder. Run the following command from the repository root to create the tiny test photo. Select that folder in Postman. If prompted, select `probe.png` for the photo field of “Student submits a private photo”.
-4. Run the **entire collection once in order** in Collection Runner. Keep all 53 requests enabled. Run-scoped variables carry tokens, IDs and the signed path. Individual sends do not preserve those variables across requests.
-5. Expect 93 passing assertions, including deliberate 401, 403, 404, 409 and 422 responses. Clear the local password after testing. Avoid sharing raw request histories or exports that contain tokens, signed links or credentials.
+4. Run the **entire collection once in order** in Collection Runner. Leave every request enabled. On the baseline, leave the environment variable `realtime` unset. For the #27 preview with local signing enabled, set it to `true`. Use the automated runner above to configure isolated signing and queue handling. Run-scoped variables carry tokens, IDs and the signed path. Individual sends do not preserve those variables across requests.
+5. Expect 53 requests and 93 assertions on the baseline, or 63 requests and 106 assertions on the preview. These include deliberate 401, 403, 404, 409 and 422 responses. The additional requests check inbox visibility, UUID ownership, repeated reads, unread counts and channel access. Clear the local password after testing. Avoid sharing raw request histories or exports that contain tokens, signed links or credentials.
 
 ```bash
 photo_dir=$(mktemp -d)
@@ -41,9 +62,18 @@ php -r 'file_put_contents($argv[1], base64_decode("iVBORw0KGgoAAAANSUhEUgAAAAEAA
 printf 'Postman working directory: %s\n' "$photo_dir"
 ```
 
+For a manual run of the ten additional requests on a fresh local #27 demo, stop the ordinary PHP server first. Start a disposable signing session in the demo directory with the command below. Keep the demo's database settings unchanged. Stop the process with Ctrl+C when finished.
+
+```bash
+BROADCAST_CONNECTION=pusher QUEUE_CONNECTION=null \
+  PUSHER_APP_ID=123 PUSHER_APP_KEY=local PUSHER_APP_CLUSTER=mt1 \
+  PUSHER_APP_SECRET="$(openssl rand -hex 32)" PUSHER_HOST=127.0.0.1 PUSHER_PORT=1 \
+  php -d variables_order=EGPCS -S 127.0.0.1:8184 -t public public/index.php
+```
+
 ## 3. Explore Swagger UI locally
 
-Use the same demo checkout. Stop the ordinary PHP development server with Ctrl+C first. This alternative server serves the [OpenAPI file](openapi.yaml), local Swagger assets and the same Laravel API on one origin. It adds no production routes. No hosted validator is used.
+Use the same demo checkout. Stop the ordinary PHP development server with Ctrl+C first. The local server selects [the baseline](openapi.yaml) or [the #27 preview](openapi-pr27.yaml) for the installed backend. Keep both files together so Swagger UI can resolve the shared paths. It adds no production routes. No hosted validator is used.
 
 ```bash
 ui=$(mktemp -d)
@@ -56,7 +86,7 @@ Open [local Swagger UI](http://127.0.0.1:8184/). Expand **GET /health**, select 
 
 ## 4. Interpret the results
 
-- **Coverage of API operations.** [The contract runner](contract.cjs) compares the Laravel route list with the OpenAPI methods and paths, excluding implicit HEAD methods. It requires at least one 2xx result per operation. It also checks the status, MIME type and response schema, exact photo bytes and empty deletion body. This metric measures routes exercised. The assignment's code coverage requirement needs a separate coverage report.
+- **Coverage of API operations.** [The contract runner](contract.cjs) compares the Laravel route list with the OpenAPI methods and paths, excluding implicit HEAD methods. It requires at least one 2xx result per operation. It also checks the status, MIME type and response schema, exact photo bytes and every empty 204 body, including repeated notification reads. This metric measures routes exercised. The assignment's code coverage requirement needs a separate coverage report.
 - **Data integrity.** [Database checks](check-data.php) require exactly two edit audit records containing the correct actor, report, status and changed field names. An unchanged retry and the rejected post-assignment edit add none. All seven demo reports remain, the test report is soft deleted and no tokens remain.
 - **Reproducibility.** For 401 after approval, log in again. For 429, wait for the rate limit to reset. For incorrect fixture counts, start another fresh disposable database. The demo seeder deliberately preserves existing accounts. Never reset a shared database to fix a test.
 
