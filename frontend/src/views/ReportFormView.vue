@@ -136,7 +136,14 @@ function signOut() {
         <nav class="cc-rail-group">
           <RouterLink :to="{ name: 'reports' }" class="cc-rail-item" title="Dashboard">
             <span class="cc-rail-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+              <svg
+                viewBox="0 0 24 24"
+                width="18"
+                height="18"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+              >
                 <rect x="3" y="12" width="4" height="8" rx="1" />
                 <rect x="10" y="7" width="4" height="13" rx="1" />
                 <rect x="17" y="4" width="4" height="16" rx="1" />
@@ -145,14 +152,25 @@ function signOut() {
             <span class="cc-rail-label">Dashboard</span>
           </RouterLink>
 
-          <RouterLink :to="{ name: 'report-new' }" class="cc-rail-item is-active" title="Submit Issue">
+          <RouterLink
+            :to="{ name: 'report-new' }"
+            class="cc-rail-item is-active"
+            title="Submit Issue"
+          >
             <span class="cc-rail-icon text-xl leading-none" aria-hidden="true">+</span>
             <span class="cc-rail-label">Submit Issue</span>
           </RouterLink>
 
           <RouterLink :to="{ name: 'reports' }" class="cc-rail-item" title="All Reports">
             <span class="cc-rail-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+              <svg
+                viewBox="0 0 24 24"
+                width="18"
+                height="18"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+              >
                 <rect x="4" y="4" width="6" height="6" rx="1.5" />
                 <rect x="14" y="4" width="6" height="6" rx="1.5" />
                 <rect x="4" y="14" width="6" height="6" rx="1.5" />
@@ -164,9 +182,21 @@ function signOut() {
         </nav>
 
         <div class="cc-rail-footer">
-          <button type="button" class="cc-rail-item" title="Reload Categories" @click="loadCategories">
+          <button
+            type="button"
+            class="cc-rail-item"
+            title="Reload Categories"
+            @click="loadCategories"
+          >
             <span class="cc-rail-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+              <svg
+                viewBox="0 0 24 24"
+                width="18"
+                height="18"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+              >
                 <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" />
                 <path d="M13.73 21a2 2 0 0 1-3.46 0" />
               </svg>
@@ -176,9 +206,18 @@ function signOut() {
 
           <button type="button" class="cc-rail-item" title="Toggle Theme" @click="toggleTheme">
             <span class="cc-rail-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+              <svg
+                viewBox="0 0 24 24"
+                width="18"
+                height="18"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+              >
                 <circle cx="12" cy="12" r="3" />
-                <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+                <path
+                  d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"
+                />
               </svg>
             </span>
             <span class="cc-rail-label">{{ isDark ? 'Bright Mode' : 'Dark Mode' }}</span>
@@ -198,7 +237,9 @@ function signOut() {
 
       <!-- Main Content -->
       <main class="cc-main space-y-5">
-        <header class="cc-glass cc-enter-1 flex flex-wrap items-center justify-between gap-4 rounded-[28px] px-6 py-4">
+        <header
+          class="cc-glass cc-enter-1 flex flex-wrap items-center justify-between gap-4 rounded-[28px] px-6 py-4"
+        >
           <div>
             <p class="text-[11px] font-bold tracking-[0.14em] cc-muted">CAMPUSCARE · NEW REPORT</p>
             <h1 class="text-2xl font-extrabold tracking-tight cc-ink">Report an issue</h1>
@@ -226,7 +267,12 @@ function signOut() {
             novalidate
             @submit.prevent="submit"
           >
-            <FormField v-slot="{ control }" class="cc-field-enter" label="Issue title" :error="errors.title">
+            <FormField
+              v-slot="{ control }"
+              class="cc-field-enter"
+              label="Issue title"
+              :error="errors.title"
+            >
               <input
                 v-model="form.title"
                 v-bind="control"
@@ -238,7 +284,12 @@ function signOut() {
               />
             </FormField>
 
-            <FormField v-slot="{ control }" class="cc-field-enter" label="Description" :error="errors.description">
+            <FormField
+              v-slot="{ control }"
+              class="cc-field-enter"
+              label="Description"
+              :error="errors.description"
+            >
               <textarea
                 v-model="form.description"
                 v-bind="control"
@@ -252,14 +303,20 @@ function signOut() {
             </FormField>
 
             <div class="grid gap-4 sm:grid-cols-2">
-              <FormField v-slot="{ control }" class="cc-field-enter" label="Category" :error="errors.category_id">
+              <FormField
+                v-slot="{ control }"
+                class="cc-field-enter"
+                label="Category"
+                :error="errors.category_id"
+              >
                 <select
                   v-model="form.category_id"
                   v-bind="control"
                   class="cc-control"
                   required
                   @change="
-                    (clearError('category_id'), draft.applyCategory(categories.find(form.category_id)))
+                    (clearError('category_id'),
+                    draft.applyCategory(categories.find(form.category_id)))
                   "
                 >
                   <option value="" disabled>Choose a category</option>
@@ -269,7 +326,12 @@ function signOut() {
                 </select>
               </FormField>
 
-              <FormField v-slot="{ control }" class="cc-field-enter" label="Priority" :error="errors.priority">
+              <FormField
+                v-slot="{ control }"
+                class="cc-field-enter"
+                label="Priority"
+                :error="errors.priority"
+              >
                 <select
                   v-model="form.priority"
                   v-bind="control"
@@ -291,7 +353,12 @@ function signOut() {
             </p>
 
             <div class="grid gap-4 sm:grid-cols-3">
-              <FormField v-slot="{ control }" class="cc-field-enter" label="Building" :error="errors.location_building">
+              <FormField
+                v-slot="{ control }"
+                class="cc-field-enter"
+                label="Building"
+                :error="errors.location_building"
+              >
                 <input
                   v-model="form.location_building"
                   v-bind="control"
@@ -302,7 +369,12 @@ function signOut() {
                 />
               </FormField>
 
-              <FormField v-slot="{ control }" class="cc-field-enter" label="Floor" :error="errors.location_floor">
+              <FormField
+                v-slot="{ control }"
+                class="cc-field-enter"
+                label="Floor"
+                :error="errors.location_floor"
+              >
                 <input
                   v-model="form.location_floor"
                   v-bind="control"
@@ -313,7 +385,12 @@ function signOut() {
                 />
               </FormField>
 
-              <FormField v-slot="{ control }" class="cc-field-enter" label="Room or area" :error="errors.location_room">
+              <FormField
+                v-slot="{ control }"
+                class="cc-field-enter"
+                label="Room or area"
+                :error="errors.location_room"
+              >
                 <input
                   v-model="form.location_room"
                   v-bind="control"
@@ -488,7 +565,10 @@ function signOut() {
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
   box-shadow: 0 14px 36px rgba(30, 37, 36, 0.12);
-  transition: width 260ms cubic-bezier(0.22, 1, 0.36, 1), border-radius 260ms ease, padding 260ms ease;
+  transition:
+    width 260ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-radius 260ms ease,
+    padding 260ms ease;
 }
 
 .cc-rail.is-open {
@@ -514,7 +594,10 @@ function signOut() {
   color: var(--cc-ink);
   box-shadow: 0 6px 18px rgba(30, 37, 36, 0.16);
   cursor: pointer;
-  transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 200ms ease, border-color 200ms ease;
+  transition:
+    transform 200ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 200ms ease,
+    border-color 200ms ease;
 }
 
 .cc-rail-toggle:hover {
@@ -530,7 +613,9 @@ function signOut() {
   transform: translateX(0.5px);
   transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
 }
-.cc-chevron.is-open { transform: rotate(180deg); }
+.cc-chevron.is-open {
+  transform: rotate(180deg);
+}
 
 .cc-rail-group,
 .cc-rail-footer {
@@ -559,7 +644,10 @@ function signOut() {
   font-weight: 600;
   white-space: nowrap;
   overflow: hidden;
-  transition: background-color 180ms ease, color 180ms ease, transform 180ms ease;
+  transition:
+    background-color 180ms ease,
+    color 180ms ease,
+    transform 180ms ease;
 }
 
 .cc-rail.is-open .cc-rail-item {
@@ -585,12 +673,31 @@ function signOut() {
   transform: translateX(2px);
 }
 
-.cc-rail-icon { width: 20px; height: 20px; display: grid; place-items: center; flex-shrink: 0; }
-.cc-rail-label, .cc-rail-meta { display: none; }
-.cc-rail.is-open .cc-rail-label, .cc-rail.is-open .cc-rail-meta { display: flex; }
+.cc-rail-icon {
+  width: 20px;
+  height: 20px;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+.cc-rail-label,
+.cc-rail-meta {
+  display: none;
+}
+.cc-rail.is-open .cc-rail-label,
+.cc-rail.is-open .cc-rail-meta {
+  display: flex;
+}
 
-.cc-rail-divider { width: 34px; height: 1px; margin: 0.25rem auto; background: var(--cc-border); }
-.cc-rail.is-open .cc-rail-divider { width: 100%; }
+.cc-rail-divider {
+  width: 34px;
+  height: 1px;
+  margin: 0.25rem auto;
+  background: var(--cc-border);
+}
+.cc-rail.is-open .cc-rail-divider {
+  width: 100%;
+}
 
 .cc-avatar-pill {
   width: 48px;
@@ -606,7 +713,9 @@ function signOut() {
   transition: transform 180ms ease;
 }
 
-.cc-avatar-pill:hover { transform: scale(1.04); }
+.cc-avatar-pill:hover {
+  transform: scale(1.04);
+}
 
 .cc-rail.is-open .cc-avatar-pill {
   width: 100%;
@@ -633,11 +742,22 @@ function signOut() {
   border: 1px solid color-mix(in srgb, var(--cc-terracotta) 32%, transparent);
 }
 
-.cc-rail-meta { flex-direction: column; line-height: 1.2; }
-.cc-rail-meta strong { font-size: 0.82rem; }
-.cc-rail-meta small { font-size: 0.72rem; color: var(--cc-muted); }
+.cc-rail-meta {
+  flex-direction: column;
+  line-height: 1.2;
+}
+.cc-rail-meta strong {
+  font-size: 0.82rem;
+}
+.cc-rail-meta small {
+  font-size: 0.72rem;
+  color: var(--cc-muted);
+}
 
-.cc-main { flex: 1; min-width: 0; }
+.cc-main {
+  flex: 1;
+  min-width: 0;
+}
 
 .cc-glass {
   background: var(--cc-glass);
@@ -645,7 +765,10 @@ function signOut() {
   backdrop-filter: blur(18px);
   -webkit-backdrop-filter: blur(18px);
   box-shadow: 0 12px 30px rgba(30, 37, 36, 0.08);
-  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 220ms ease, border-color 220ms ease;
+  transition:
+    transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 220ms ease,
+    border-color 220ms ease;
 }
 
 .cc-aside-card:hover {
@@ -664,10 +787,17 @@ function signOut() {
   background: var(--cc-control-bg);
   border: 1px solid var(--cc-control-border);
   outline: none;
-  transition: border-color 180ms ease, box-shadow 200ms ease, transform 180ms ease, background-color 180ms ease;
+  transition:
+    border-color 180ms ease,
+    box-shadow 200ms ease,
+    transform 180ms ease,
+    background-color 180ms ease;
 }
 
-.cc-control::placeholder { color: var(--cc-muted); opacity: 0.85; }
+.cc-control::placeholder {
+  color: var(--cc-muted);
+  opacity: 0.85;
+}
 
 .cc-control:hover {
   border-color: color-mix(in srgb, var(--cc-accent) 45%, var(--cc-control-border));
@@ -684,7 +814,10 @@ function signOut() {
   border-radius: 18px;
   border: 1.5px dashed var(--cc-control-border);
   background: color-mix(in srgb, var(--cc-control-bg) 55%, transparent);
-  transition: border-color 200ms ease, background-color 200ms ease, transform 200ms ease;
+  transition:
+    border-color 200ms ease,
+    background-color 200ms ease,
+    transform 200ms ease;
 }
 
 .cc-photo-wrap:hover,
@@ -707,14 +840,19 @@ function signOut() {
   border: 1px solid var(--cc-control-border);
   color: var(--cc-ink);
   cursor: pointer;
-  transition: transform 180ms ease, box-shadow 180ms ease, border-color 180ms ease;
+  transition:
+    transform 180ms ease,
+    box-shadow 180ms ease,
+    border-color 180ms ease;
 }
 .cc-mode-pill:hover {
   transform: translateY(-1px);
   box-shadow: 0 6px 14px rgba(30, 37, 36, 0.1);
   border-color: color-mix(in srgb, var(--cc-accent) 40%, var(--cc-control-border));
 }
-.cc-mode-pill:active { transform: translateY(0) scale(0.98); }
+.cc-mode-pill:active {
+  transform: translateY(0) scale(0.98);
+}
 
 .cc-mode-knob {
   width: 14px;
@@ -722,9 +860,14 @@ function signOut() {
   border-radius: 999px;
   background: var(--cc-amber);
   transform: translateX(0);
-  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1), background-color 180ms ease;
+  transition:
+    transform 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 180ms ease;
 }
-.cc-mode-knob.is-dark { transform: translateX(6px); background: var(--cc-accent); }
+.cc-mode-knob.is-dark {
+  transform: translateX(6px);
+  background: var(--cc-accent);
+}
 
 .cc-back-pill {
   display: inline-flex;
@@ -738,15 +881,23 @@ function signOut() {
   color: var(--cc-ink);
   background: var(--cc-control-bg);
   border: 1px solid var(--cc-control-border);
-  transition: transform 180ms ease, border-color 180ms ease, box-shadow 180ms ease;
+  transition:
+    transform 180ms ease,
+    border-color 180ms ease,
+    box-shadow 180ms ease;
 }
-.cc-back-arrow { display: inline-block; transition: transform 180ms ease; }
+.cc-back-arrow {
+  display: inline-block;
+  transition: transform 180ms ease;
+}
 .cc-back-pill:hover {
   transform: translateY(-1px);
   border-color: var(--cc-accent);
   box-shadow: 0 6px 14px rgba(30, 37, 36, 0.08);
 }
-.cc-back-pill:hover .cc-back-arrow { transform: translateX(-3px); }
+.cc-back-pill:hover .cc-back-arrow {
+  transform: translateX(-3px);
+}
 
 .cc-cta {
   min-height: 44px;
@@ -757,14 +908,19 @@ function signOut() {
   color: #faf2e8 !important;
   border: 1px solid color-mix(in srgb, #ffffff 22%, transparent) !important;
   box-shadow: 0 8px 22px color-mix(in srgb, var(--cc-accent) 42%, transparent);
-  transition: transform 180ms ease, box-shadow 180ms ease, filter 180ms ease !important;
+  transition:
+    transform 180ms ease,
+    box-shadow 180ms ease,
+    filter 180ms ease !important;
 }
 .cc-cta:hover:not(:disabled) {
   transform: translateY(-2px);
   filter: brightness(1.06);
   box-shadow: 0 12px 26px color-mix(in srgb, var(--cc-accent) 50%, transparent) !important;
 }
-.cc-cta:active:not(:disabled) { transform: translateY(0) scale(0.98) !important; }
+.cc-cta:active:not(:disabled) {
+  transform: translateY(0) scale(0.98) !important;
+}
 
 .cc-cancel-btn {
   min-height: 44px;
@@ -774,49 +930,98 @@ function signOut() {
   color: var(--cc-ink) !important;
   border-color: var(--cc-control-border) !important;
   background: var(--cc-control-bg) !important;
-  transition: transform 180ms ease, border-color 180ms ease, background-color 180ms ease !important;
+  transition:
+    transform 180ms ease,
+    border-color 180ms ease,
+    background-color 180ms ease !important;
 }
 .cc-cancel-btn:hover:not(:disabled) {
   transform: translateY(-1px);
   border-color: color-mix(in srgb, var(--cc-accent) 45%, var(--cc-control-border)) !important;
 }
-.cc-cancel-btn:active:not(:disabled) { transform: translateY(0) scale(0.98) !important; }
+.cc-cancel-btn:active:not(:disabled) {
+  transform: translateY(0) scale(0.98) !important;
+}
 
-.cc-ink { color: var(--cc-ink); }
-.cc-muted { color: var(--cc-muted); }
-.cc-danger { color: var(--cc-terracotta); }
+.cc-ink {
+  color: var(--cc-ink);
+}
+.cc-muted {
+  color: var(--cc-muted);
+}
+.cc-danger {
+  color: var(--cc-terracotta);
+}
 
 /* Keyframes */
 @keyframes ccFadeUp {
-  from { opacity: 0; transform: translateY(14px); }
-  to { opacity: 1; transform: translateY(0); }
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 @keyframes ccOrbDriftA {
-  from { transform: translate3d(0, 0, 0) scale(1); }
-  to { transform: translate3d(3.5vw, 2.5vw, 0) scale(1.06); }
+  from {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  to {
+    transform: translate3d(3.5vw, 2.5vw, 0) scale(1.06);
+  }
 }
 
 @keyframes ccOrbDriftB {
-  from { transform: translate3d(0, 0, 0) scale(1); }
-  to { transform: translate3d(-3vw, 3vw, 0) scale(0.95); }
+  from {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  to {
+    transform: translate3d(-3vw, 3vw, 0) scale(0.95);
+  }
 }
 
-.cc-enter-1 { opacity: 0; animation: ccFadeUp 0.45s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
-.cc-enter-2 { opacity: 0; animation: ccFadeUp 0.52s cubic-bezier(0.22, 1, 0.36, 1) 0.08s forwards; }
-.cc-enter-3 { opacity: 0; animation: ccFadeUp 0.52s cubic-bezier(0.22, 1, 0.36, 1) 0.18s forwards; }
-.cc-enter-4 { opacity: 0; animation: ccFadeUp 0.52s cubic-bezier(0.22, 1, 0.36, 1) 0.28s forwards; }
+.cc-enter-1 {
+  opacity: 0;
+  animation: ccFadeUp 0.45s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+.cc-enter-2 {
+  opacity: 0;
+  animation: ccFadeUp 0.52s cubic-bezier(0.22, 1, 0.36, 1) 0.08s forwards;
+}
+.cc-enter-3 {
+  opacity: 0;
+  animation: ccFadeUp 0.52s cubic-bezier(0.22, 1, 0.36, 1) 0.18s forwards;
+}
+.cc-enter-4 {
+  opacity: 0;
+  animation: ccFadeUp 0.52s cubic-bezier(0.22, 1, 0.36, 1) 0.28s forwards;
+}
 
 .cc-field-enter {
   opacity: 0;
   animation: ccFadeUp 0.44s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
-.cc-field-enter:nth-child(1) { animation-delay: 0.14s; }
-.cc-field-enter:nth-child(2) { animation-delay: 0.2s; }
-.cc-field-enter:nth-child(3) { animation-delay: 0.26s; }
-.cc-field-enter:nth-child(5) { animation-delay: 0.32s; }
-.cc-field-enter:nth-child(6) { animation-delay: 0.38s; }
-.cc-field-enter:nth-child(7) { animation-delay: 0.44s; }
+.cc-field-enter:nth-child(1) {
+  animation-delay: 0.14s;
+}
+.cc-field-enter:nth-child(2) {
+  animation-delay: 0.2s;
+}
+.cc-field-enter:nth-child(3) {
+  animation-delay: 0.26s;
+}
+.cc-field-enter:nth-child(5) {
+  animation-delay: 0.32s;
+}
+.cc-field-enter:nth-child(6) {
+  animation-delay: 0.38s;
+}
+.cc-field-enter:nth-child(7) {
+  animation-delay: 0.44s;
+}
 
 @media (prefers-reduced-motion: reduce) {
   .cc-orb,
@@ -832,7 +1037,9 @@ function signOut() {
 }
 
 @media (max-width: 768px) {
-  .cc-layout { flex-direction: column; }
+  .cc-layout {
+    flex-direction: column;
+  }
   .cc-rail {
     position: static;
     width: 100%;
@@ -841,7 +1048,15 @@ function signOut() {
     padding: 0.5rem 0.75rem;
     border-radius: 28px;
   }
-  .cc-rail-toggle, .cc-rail-divider { display: none; }
-  .cc-rail-group, .cc-rail-footer { flex-direction: row; align-items: center; width: auto; }
+  .cc-rail-toggle,
+  .cc-rail-divider {
+    display: none;
+  }
+  .cc-rail-group,
+  .cc-rail-footer {
+    flex-direction: row;
+    align-items: center;
+    width: auto;
+  }
 }
 </style>

@@ -107,8 +107,12 @@ const filteredRows = computed(() =>
     const q = search.value.trim().toLowerCase()
     const matchesQuery =
       !q ||
-      String(r.title || '').toLowerCase().includes(q) ||
-      String(r.category || '').toLowerCase().includes(q) ||
+      String(r.title || '')
+        .toLowerCase()
+        .includes(q) ||
+      String(r.category || '')
+        .toLowerCase()
+        .includes(q) ||
       issueCode(r.id).toLowerCase().includes(q)
     return matchesStatus && matchesCat && matchesQuery
   }),
@@ -163,7 +167,14 @@ function signOut() {
         <nav class="cc-rail-group">
           <RouterLink :to="{ name: 'reports' }" class="cc-rail-item is-active" title="Dashboard">
             <span class="cc-rail-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+              <svg
+                viewBox="0 0 24 24"
+                width="18"
+                height="18"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+              >
                 <rect x="3" y="12" width="4" height="8" rx="1" />
                 <rect x="10" y="7" width="4" height="13" rx="1" />
                 <rect x="17" y="4" width="4" height="16" rx="1" />
@@ -186,10 +197,21 @@ function signOut() {
             type="button"
             class="cc-rail-item"
             title="Reset Filters"
-            @click="statusFilter = 'all'; categoryFilter = ''; search = ''"
+            @click="
+              statusFilter = 'all'
+              categoryFilter = ''
+              search = ''
+            "
           >
             <span class="cc-rail-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+              <svg
+                viewBox="0 0 24 24"
+                width="18"
+                height="18"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+              >
                 <rect x="4" y="4" width="6" height="6" rx="1.5" />
                 <rect x="14" y="4" width="6" height="6" rx="1.5" />
                 <rect x="4" y="14" width="6" height="6" rx="1.5" />
@@ -203,7 +225,14 @@ function signOut() {
         <div class="cc-rail-footer">
           <button type="button" class="cc-rail-item" title="Refresh" @click="load">
             <span class="cc-rail-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+              <svg
+                viewBox="0 0 24 24"
+                width="18"
+                height="18"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+              >
                 <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" />
                 <path d="M13.73 21a2 2 0 0 1-3.46 0" />
               </svg>
@@ -213,9 +242,18 @@ function signOut() {
 
           <button type="button" class="cc-rail-item" title="Toggle Theme" @click="toggleTheme">
             <span class="cc-rail-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+              <svg
+                viewBox="0 0 24 24"
+                width="18"
+                height="18"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+              >
                 <circle cx="12" cy="12" r="3" />
-                <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+                <path
+                  d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"
+                />
               </svg>
             </span>
             <span class="cc-rail-label">{{ isDark ? 'Bright Mode' : 'Dark Mode' }}</span>
@@ -235,7 +273,9 @@ function signOut() {
 
       <!-- Main Dashboard Content -->
       <main class="cc-main space-y-5">
-        <header class="cc-glass flex flex-wrap items-center justify-between gap-4 rounded-[28px] px-6 py-4">
+        <header
+          class="cc-glass flex flex-wrap items-center justify-between gap-4 rounded-[28px] px-6 py-4"
+        >
           <div>
             <p class="text-[11px] font-bold tracking-[0.14em] cc-muted">{{ heading[0] }}</p>
             <h1 class="text-2xl font-extrabold tracking-tight cc-ink">{{ heading[1] }}</h1>
@@ -290,7 +330,9 @@ function signOut() {
                 <span>Needs Attention</span>
                 <span class="cc-tag-high">High</span>
               </div>
-              <p class="mt-2 text-3xl font-extrabold tabular-nums cc-danger">{{ counts.attention }}</p>
+              <p class="mt-2 text-3xl font-extrabold tabular-nums cc-danger">
+                {{ counts.attention }}
+              </p>
               <div class="cc-track mt-4">
                 <div
                   class="cc-fill"
@@ -307,7 +349,9 @@ function signOut() {
                 <span>In Progress</span>
                 <span class="cc-moss">• Live</span>
               </div>
-              <p class="mt-2 text-3xl font-extrabold tabular-nums cc-ink">{{ counts.inProgress }}</p>
+              <p class="mt-2 text-3xl font-extrabold tabular-nums cc-ink">
+                {{ counts.inProgress }}
+              </p>
               <div class="cc-track mt-4">
                 <div
                   class="cc-fill"
@@ -338,7 +382,11 @@ function signOut() {
             <article class="cc-glass rounded-3xl p-5">
               <div class="flex items-center justify-between">
                 <h2 class="text-sm font-bold cc-ink">Status Breakdown</h2>
-                <button type="button" class="text-xs cc-muted hover:underline" @click="statusFilter = 'all'">
+                <button
+                  type="button"
+                  class="text-xs cc-muted hover:underline"
+                  @click="statusFilter = 'all'"
+                >
                   Click to filter
                 </button>
               </div>
@@ -351,8 +399,13 @@ function signOut() {
                     <span><i class="cc-dot" style="background: var(--cc-amber)" />Submitted</span>
                     <strong class="tabular-nums">{{ counts.submitted }}</strong>
                   </li>
-                  <li class="flex cursor-pointer justify-between" @click="statusFilter = 'progress'">
-                    <span><i class="cc-dot" style="background: var(--cc-accent)" />In Progress</span>
+                  <li
+                    class="flex cursor-pointer justify-between"
+                    @click="statusFilter = 'progress'"
+                  >
+                    <span
+                      ><i class="cc-dot" style="background: var(--cc-accent)" />In Progress</span
+                    >
                     <strong class="tabular-nums">{{ counts.inProgress }}</strong>
                   </li>
                   <li class="flex cursor-pointer justify-between" @click="statusFilter = 'resolv'">
@@ -370,7 +423,11 @@ function signOut() {
             <article class="cc-glass rounded-3xl p-5">
               <div class="flex items-center justify-between">
                 <h2 class="text-sm font-bold cc-ink">Issues by Category</h2>
-                <button type="button" class="text-xs font-semibold cc-accent hover:underline" @click="categoryFilter = ''">
+                <button
+                  type="button"
+                  class="text-xs font-semibold cc-accent hover:underline"
+                  @click="categoryFilter = ''"
+                >
                   Reset
                 </button>
               </div>
@@ -386,13 +443,19 @@ function signOut() {
                     <strong class="tabular-nums cc-ink">{{ cat.count }}</strong>
                   </div>
                   <div class="cc-track">
-                    <div class="cc-fill" :style="{ width: `${cat.pct}%`, background: 'var(--cc-accent)' }" />
+                    <div
+                      class="cc-fill"
+                      :style="{ width: `${cat.pct}%`, background: 'var(--cc-accent)' }"
+                    />
                   </div>
                 </div>
               </div>
             </article>
 
-            <article v-if="spotlightIssue" class="cc-glass flex flex-col justify-between rounded-3xl p-5">
+            <article
+              v-if="spotlightIssue"
+              class="cc-glass flex flex-col justify-between rounded-3xl p-5"
+            >
               <div>
                 <div class="flex items-center justify-between text-[11px] font-bold">
                   <span class="cc-danger">HIGH PRIORITY · LIVE</span>
@@ -442,7 +505,9 @@ function signOut() {
             <div class="overflow-x-auto">
               <table class="w-full border-collapse text-sm">
                 <thead>
-                  <tr class="border-b border-[var(--cc-border)] text-left text-[11px] uppercase tracking-wider cc-muted">
+                  <tr
+                    class="border-b border-[var(--cc-border)] text-left text-[11px] uppercase tracking-wider cc-muted"
+                  >
                     <th class="py-3 pr-4 font-semibold">Issue</th>
                     <th class="px-3 py-3 font-semibold">Title</th>
                     <th class="px-3 py-3 font-semibold">Category</th>
@@ -485,13 +550,20 @@ function signOut() {
               class="mt-4 flex flex-wrap items-center justify-between gap-3 text-xs cc-muted"
             >
               <span>
-                Showing {{ result.meta.from }}–{{ result.meta.to }} of {{ result.meta.total }} reports
+                Showing {{ result.meta.from }}–{{ result.meta.to }} of
+                {{ result.meta.total }} reports
               </span>
               <span class="flex items-center gap-3">
-                <RouterLink v-if="page > 1" class="cc-accent font-semibold hover:underline" :to="pageLink(page - 1)">
+                <RouterLink
+                  v-if="page > 1"
+                  class="cc-accent font-semibold hover:underline"
+                  :to="pageLink(page - 1)"
+                >
                   Previous
                 </RouterLink>
-                <strong class="cc-ink">Page {{ result.meta.current_page }} of {{ result.meta.last_page }}</strong>
+                <strong class="cc-ink"
+                  >Page {{ result.meta.current_page }} of {{ result.meta.last_page }}</strong
+                >
                 <RouterLink
                   v-if="page < result.meta.last_page"
                   class="cc-accent font-semibold hover:underline"
@@ -628,7 +700,10 @@ function signOut() {
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
   box-shadow: 0 14px 36px rgba(30, 37, 36, 0.12);
-  transition: width 220ms ease, border-radius 220ms ease, padding 220ms ease;
+  transition:
+    width 220ms ease,
+    border-radius 220ms ease,
+    padding 220ms ease;
 }
 
 .cc-rail.is-open {
@@ -694,7 +769,9 @@ function signOut() {
   font-weight: 600;
   white-space: nowrap;
   overflow: hidden;
-  transition: background-color 150ms ease, color 150ms ease;
+  transition:
+    background-color 150ms ease,
+    color 150ms ease;
 }
 
 .cc-rail.is-open .cc-rail-item {
@@ -789,8 +866,13 @@ function signOut() {
   flex-direction: column;
   line-height: 1.2;
 }
-.cc-rail-meta strong { font-size: 0.82rem; }
-.cc-rail-meta small { font-size: 0.72rem; color: var(--cc-muted); }
+.cc-rail-meta strong {
+  font-size: 0.82rem;
+}
+.cc-rail-meta small {
+  font-size: 0.72rem;
+  color: var(--cc-muted);
+}
 
 .cc-main {
   flex: 1;
@@ -845,7 +927,9 @@ function signOut() {
   height: 14px;
   border-radius: 999px;
   background: var(--cc-amber);
-  transition: transform 150ms ease, background-color 150ms ease;
+  transition:
+    transform 150ms ease,
+    background-color 150ms ease;
 }
 .cc-mode-knob.is-dark {
   background: var(--cc-accent);
@@ -929,11 +1013,21 @@ function signOut() {
   color: #faf2e8;
 }
 
-.cc-ink { color: var(--cc-ink); }
-.cc-muted { color: var(--cc-muted); }
-.cc-accent { color: var(--cc-accent); }
-.cc-moss { color: var(--cc-moss); }
-.cc-danger { color: var(--cc-terracotta); }
+.cc-ink {
+  color: var(--cc-ink);
+}
+.cc-muted {
+  color: var(--cc-muted);
+}
+.cc-accent {
+  color: var(--cc-accent);
+}
+.cc-moss {
+  color: var(--cc-moss);
+}
+.cc-danger {
+  color: var(--cc-terracotta);
+}
 
 @media (max-width: 768px) {
   .cc-layout {
@@ -991,7 +1085,8 @@ function signOut() {
 }
 
 @keyframes ccLivePulse {
-  0%, 100% {
+  0%,
+  100% {
     opacity: 1;
     transform: scale(1);
   }
@@ -1005,13 +1100,24 @@ function signOut() {
 section[aria-label='Key metrics'] > article {
   opacity: 0;
   animation: ccFadeUp 0.5s cubic-bezier(0.22, 1, 0.36, 1) forwards;
-  transition: transform 220ms ease, box-shadow 220ms ease, border-color 220ms ease;
+  transition:
+    transform 220ms ease,
+    box-shadow 220ms ease,
+    border-color 220ms ease;
 }
 
-section[aria-label='Key metrics'] > article:nth-child(1) { animation-delay: 0.05s; }
-section[aria-label='Key metrics'] > article:nth-child(2) { animation-delay: 0.12s; }
-section[aria-label='Key metrics'] > article:nth-child(3) { animation-delay: 0.19s; }
-section[aria-label='Key metrics'] > article:nth-child(4) { animation-delay: 0.26s; }
+section[aria-label='Key metrics'] > article:nth-child(1) {
+  animation-delay: 0.05s;
+}
+section[aria-label='Key metrics'] > article:nth-child(2) {
+  animation-delay: 0.12s;
+}
+section[aria-label='Key metrics'] > article:nth-child(3) {
+  animation-delay: 0.19s;
+}
+section[aria-label='Key metrics'] > article:nth-child(4) {
+  animation-delay: 0.26s;
+}
 
 section[aria-label='Key metrics'] > article:hover,
 section[aria-label='Analytics overview'] > article:hover {
@@ -1030,29 +1136,50 @@ section[aria-label='Key metrics'] .cc-moss {
 .cc-fill {
   transform-origin: left center;
   animation: ccFillBar 0.85s cubic-bezier(0.22, 1, 0.36, 1) both;
-  transition: width 450ms cubic-bezier(0.22, 1, 0.36, 1), filter 180ms ease;
+  transition:
+    width 450ms cubic-bezier(0.22, 1, 0.36, 1),
+    filter 180ms ease;
 }
 
-section[aria-label='Key metrics'] > article:nth-child(1) .cc-fill { animation-delay: 0.18s; }
-section[aria-label='Key metrics'] > article:nth-child(2) .cc-fill { animation-delay: 0.26s; }
-section[aria-label='Key metrics'] > article:nth-child(3) .cc-fill { animation-delay: 0.34s; }
-section[aria-label='Key metrics'] > article:nth-child(4) .cc-fill { animation-delay: 0.42s; }
+section[aria-label='Key metrics'] > article:nth-child(1) .cc-fill {
+  animation-delay: 0.18s;
+}
+section[aria-label='Key metrics'] > article:nth-child(2) .cc-fill {
+  animation-delay: 0.26s;
+}
+section[aria-label='Key metrics'] > article:nth-child(3) .cc-fill {
+  animation-delay: 0.34s;
+}
+section[aria-label='Key metrics'] > article:nth-child(4) .cc-fill {
+  animation-delay: 0.42s;
+}
 
 /* === 4. Analytics Row Entrance === */
 section[aria-label='Analytics overview'] > article {
   opacity: 0;
   animation: ccFadeUp 0.55s cubic-bezier(0.22, 1, 0.36, 1) forwards;
-  transition: transform 220ms ease, box-shadow 220ms ease, border-color 220ms ease;
+  transition:
+    transform 220ms ease,
+    box-shadow 220ms ease,
+    border-color 220ms ease;
 }
 
-section[aria-label='Analytics overview'] > article:nth-child(1) { animation-delay: 0.3s; }
-section[aria-label='Analytics overview'] > article:nth-child(2) { animation-delay: 0.38s; }
-section[aria-label='Analytics overview'] > article:nth-child(3) { animation-delay: 0.46s; }
+section[aria-label='Analytics overview'] > article:nth-child(1) {
+  animation-delay: 0.3s;
+}
+section[aria-label='Analytics overview'] > article:nth-child(2) {
+  animation-delay: 0.38s;
+}
+section[aria-label='Analytics overview'] > article:nth-child(3) {
+  animation-delay: 0.46s;
+}
 
 /* === 5. Status Breakdown Donut & Legend === */
 .cc-donut {
   animation: ccDonutSpinIn 0.8s cubic-bezier(0.22, 1, 0.36, 1) 0.35s both;
-  transition: transform 260ms cubic-bezier(0.22, 1, 0.36, 1), filter 260ms ease;
+  transition:
+    transform 260ms cubic-bezier(0.22, 1, 0.36, 1),
+    filter 260ms ease;
 }
 
 .cc-donut:hover {
@@ -1063,7 +1190,9 @@ section[aria-label='Analytics overview'] > article:nth-child(3) { animation-dela
 section[aria-label='Analytics overview'] ul li {
   padding: 0.2rem 0.4rem;
   border-radius: 8px;
-  transition: transform 160ms ease, background-color 160ms ease;
+  transition:
+    transform 160ms ease,
+    background-color 160ms ease;
 }
 
 section[aria-label='Analytics overview'] ul li:hover {
@@ -1076,7 +1205,9 @@ section[aria-label='Analytics overview'] article:nth-child(2) .cursor-pointer {
   padding: 0.25rem 0.35rem;
   margin-inline: -0.35rem;
   border-radius: 10px;
-  transition: background-color 160ms ease, transform 160ms ease;
+  transition:
+    background-color 160ms ease,
+    transform 160ms ease;
 }
 
 section[aria-label='Analytics overview'] article:nth-child(2) .cursor-pointer:hover {
@@ -1107,7 +1238,10 @@ header.cc-glass {
 }
 
 .cc-search {
-  transition: border-color 180ms ease, box-shadow 180ms ease, transform 180ms ease;
+  transition:
+    border-color 180ms ease,
+    box-shadow 180ms ease,
+    transform 180ms ease;
 }
 
 .cc-search:focus-within {
@@ -1117,7 +1251,10 @@ header.cc-glass {
 }
 
 .cc-mode-pill {
-  transition: transform 160ms ease, box-shadow 160ms ease, border-color 160ms ease;
+  transition:
+    transform 160ms ease,
+    box-shadow 160ms ease,
+    border-color 160ms ease;
 }
 
 .cc-mode-pill:hover {
@@ -1127,7 +1264,9 @@ header.cc-glass {
 
 .cc-mode-knob {
   transform: translateX(0);
-  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1), background-color 200ms ease;
+  transition:
+    transform 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 200ms ease;
 }
 
 .cc-mode-knob.is-dark {
@@ -1135,7 +1274,10 @@ header.cc-glass {
 }
 
 .cc-cta {
-  transition: transform 180ms ease, box-shadow 180ms ease, filter 180ms ease !important;
+  transition:
+    transform 180ms ease,
+    box-shadow 180ms ease,
+    filter 180ms ease !important;
 }
 
 .cc-cta:hover {
@@ -1155,7 +1297,10 @@ section[aria-label='Analytics overview'] > article:nth-child(3) .cc-danger {
 }
 
 .cc-inspect {
-  transition: transform 180ms ease, box-shadow 180ms ease, filter 180ms ease;
+  transition:
+    transform 180ms ease,
+    box-shadow 180ms ease,
+    filter 180ms ease;
 }
 
 .cc-inspect:hover {
@@ -1175,7 +1320,11 @@ section[aria-label='Recent reports'] {
 }
 
 .cc-filter-pill {
-  transition: background-color 180ms ease, color 180ms ease, transform 150ms ease, box-shadow 180ms ease;
+  transition:
+    background-color 180ms ease,
+    color 180ms ease,
+    transform 150ms ease,
+    box-shadow 180ms ease;
 }
 
 .cc-filter-pill:hover {
@@ -1191,14 +1340,26 @@ section[aria-label='Recent reports'] {
 section[aria-label='Recent reports'] tbody tr {
   opacity: 0;
   animation: ccFadeUp 0.4s cubic-bezier(0.22, 1, 0.36, 1) forwards;
-  transition: background-color 180ms ease, transform 180ms ease;
+  transition:
+    background-color 180ms ease,
+    transform 180ms ease;
 }
 
-section[aria-label='Recent reports'] tbody tr:nth-child(1) { animation-delay: 0.48s; }
-section[aria-label='Recent reports'] tbody tr:nth-child(2) { animation-delay: 0.54s; }
-section[aria-label='Recent reports'] tbody tr:nth-child(3) { animation-delay: 0.6s; }
-section[aria-label='Recent reports'] tbody tr:nth-child(4) { animation-delay: 0.66s; }
-section[aria-label='Recent reports'] tbody tr:nth-child(n + 5) { animation-delay: 0.7s; }
+section[aria-label='Recent reports'] tbody tr:nth-child(1) {
+  animation-delay: 0.48s;
+}
+section[aria-label='Recent reports'] tbody tr:nth-child(2) {
+  animation-delay: 0.54s;
+}
+section[aria-label='Recent reports'] tbody tr:nth-child(3) {
+  animation-delay: 0.6s;
+}
+section[aria-label='Recent reports'] tbody tr:nth-child(4) {
+  animation-delay: 0.66s;
+}
+section[aria-label='Recent reports'] tbody tr:nth-child(n + 5) {
+  animation-delay: 0.7s;
+}
 
 section[aria-label='Recent reports'] tbody tr:hover {
   background: color-mix(in srgb, var(--cc-accent) 6%, transparent);

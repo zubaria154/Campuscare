@@ -101,7 +101,14 @@ function signOut() {
         <nav class="cc-rail-group">
           <RouterLink :to="{ name: 'reports' }" class="cc-rail-item" title="Dashboard">
             <span class="cc-rail-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+              <svg
+                viewBox="0 0 24 24"
+                width="18"
+                height="18"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+              >
                 <rect x="3" y="12" width="4" height="8" rx="1" />
                 <rect x="10" y="7" width="4" height="13" rx="1" />
                 <rect x="17" y="4" width="4" height="16" rx="1" />
@@ -122,7 +129,14 @@ function signOut() {
 
           <RouterLink :to="{ name: 'reports' }" class="cc-rail-item is-active" title="All Reports">
             <span class="cc-rail-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+              <svg
+                viewBox="0 0 24 24"
+                width="18"
+                height="18"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+              >
                 <rect x="4" y="4" width="6" height="6" rx="1.5" />
                 <rect x="14" y="4" width="6" height="6" rx="1.5" />
                 <rect x="4" y="14" width="6" height="6" rx="1.5" />
@@ -136,7 +150,14 @@ function signOut() {
         <div class="cc-rail-footer">
           <button type="button" class="cc-rail-item" title="Refresh" @click="load">
             <span class="cc-rail-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+              <svg
+                viewBox="0 0 24 24"
+                width="18"
+                height="18"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+              >
                 <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" />
                 <path d="M13.73 21a2 2 0 0 1-3.46 0" />
               </svg>
@@ -146,9 +167,18 @@ function signOut() {
 
           <button type="button" class="cc-rail-item" title="Toggle Theme" @click="toggleTheme">
             <span class="cc-rail-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+              <svg
+                viewBox="0 0 24 24"
+                width="18"
+                height="18"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+              >
                 <circle cx="12" cy="12" r="3" />
-                <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+                <path
+                  d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"
+                />
               </svg>
             </span>
             <span class="cc-rail-label">{{ isDark ? 'Bright Mode' : 'Dark Mode' }}</span>
@@ -173,7 +203,9 @@ function signOut() {
           <p class="mt-1 cc-muted">{{ message }}</p>
           <div class="mt-4 flex flex-wrap gap-3">
             <BaseButton class="cc-cta" @click="load">Try again</BaseButton>
-            <BaseButton outline class="cc-back-pill" :to="{ name: 'reports' }">Back to reports</BaseButton>
+            <BaseButton outline class="cc-back-pill" :to="{ name: 'reports' }"
+              >Back to reports</BaseButton
+            >
           </div>
         </div>
 
@@ -194,7 +226,9 @@ function signOut() {
             </span>
           </div>
 
-          <header class="cc-glass cc-enter-2 flex flex-wrap items-center justify-between gap-4 rounded-[28px] px-6 py-4">
+          <header
+            class="cc-glass cc-enter-2 flex flex-wrap items-center justify-between gap-4 rounded-[28px] px-6 py-4"
+          >
             <div>
               <p class="text-[11px] font-bold uppercase tracking-[0.14em] cc-muted">
                 {{ role }} / {{ issueCode(issue.id) }}
@@ -204,7 +238,12 @@ function signOut() {
             </div>
 
             <div class="flex flex-wrap items-center gap-3">
-              <button type="button" class="cc-mode-pill" :aria-pressed="isDark" @click="toggleTheme">
+              <button
+                type="button"
+                class="cc-mode-pill"
+                :aria-pressed="isDark"
+                @click="toggleTheme"
+              >
                 <span>{{ isDark ? 'Dark' : 'Bright' }}</span>
                 <span class="cc-mode-knob" :class="{ 'is-dark': isDark }" />
               </button>
@@ -265,7 +304,10 @@ function signOut() {
                 </ol>
               </section>
 
-              <section v-if="role !== 'student' && loaded" class="cc-glass cc-card cc-enter-5 rounded-[28px] p-6">
+              <section
+                v-if="role !== 'student' && loaded"
+                class="cc-glass cc-card cc-enter-5 rounded-[28px] p-6"
+              >
                 <h2 class="text-base font-extrabold cc-ink">Internal notes</h2>
                 <p class="mt-1 text-sm cc-muted">
                   Visible only to maintenance staff and administrators.
@@ -422,7 +464,10 @@ function signOut() {
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
   box-shadow: 0 14px 36px rgba(30, 37, 36, 0.12);
-  transition: width 260ms cubic-bezier(0.22, 1, 0.36, 1), border-radius 260ms ease, padding 260ms ease;
+  transition:
+    width 260ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-radius 260ms ease,
+    padding 260ms ease;
 }
 
 .cc-rail.is-open {
@@ -448,7 +493,10 @@ function signOut() {
   color: var(--cc-ink);
   box-shadow: 0 6px 18px rgba(30, 37, 36, 0.16);
   cursor: pointer;
-  transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 200ms ease, border-color 200ms ease;
+  transition:
+    transform 200ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 200ms ease,
+    border-color 200ms ease;
 }
 
 .cc-rail-toggle:hover {
@@ -463,7 +511,9 @@ function signOut() {
   transform: translateX(0.5px);
   transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
 }
-.cc-chevron.is-open { transform: rotate(180deg); }
+.cc-chevron.is-open {
+  transform: rotate(180deg);
+}
 
 .cc-rail-group,
 .cc-rail-footer {
@@ -492,7 +542,10 @@ function signOut() {
   font-weight: 600;
   white-space: nowrap;
   overflow: hidden;
-  transition: background-color 180ms ease, color 180ms ease, transform 180ms ease;
+  transition:
+    background-color 180ms ease,
+    color 180ms ease,
+    transform 180ms ease;
 }
 
 .cc-rail.is-open .cc-rail-item {
@@ -517,12 +570,31 @@ function signOut() {
   transform: translateX(2px);
 }
 
-.cc-rail-icon { width: 20px; height: 20px; display: grid; place-items: center; flex-shrink: 0; }
-.cc-rail-label, .cc-rail-meta { display: none; }
-.cc-rail.is-open .cc-rail-label, .cc-rail.is-open .cc-rail-meta { display: flex; }
+.cc-rail-icon {
+  width: 20px;
+  height: 20px;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+.cc-rail-label,
+.cc-rail-meta {
+  display: none;
+}
+.cc-rail.is-open .cc-rail-label,
+.cc-rail.is-open .cc-rail-meta {
+  display: flex;
+}
 
-.cc-rail-divider { width: 34px; height: 1px; margin: 0.25rem auto; background: var(--cc-border); }
-.cc-rail.is-open .cc-rail-divider { width: 100%; }
+.cc-rail-divider {
+  width: 34px;
+  height: 1px;
+  margin: 0.25rem auto;
+  background: var(--cc-border);
+}
+.cc-rail.is-open .cc-rail-divider {
+  width: 100%;
+}
 
 .cc-avatar-pill {
   width: 48px;
@@ -538,7 +610,9 @@ function signOut() {
   transition: transform 180ms ease;
 }
 
-.cc-avatar-pill:hover { transform: scale(1.04); }
+.cc-avatar-pill:hover {
+  transform: scale(1.04);
+}
 
 .cc-rail.is-open .cc-avatar-pill {
   width: 100%;
@@ -565,11 +639,22 @@ function signOut() {
   border: 1px solid color-mix(in srgb, var(--cc-terracotta) 32%, transparent);
 }
 
-.cc-rail-meta { flex-direction: column; line-height: 1.2; }
-.cc-rail-meta strong { font-size: 0.82rem; }
-.cc-rail-meta small { font-size: 0.72rem; color: var(--cc-muted); }
+.cc-rail-meta {
+  flex-direction: column;
+  line-height: 1.2;
+}
+.cc-rail-meta strong {
+  font-size: 0.82rem;
+}
+.cc-rail-meta small {
+  font-size: 0.72rem;
+  color: var(--cc-muted);
+}
 
-.cc-main { flex: 1; min-width: 0; }
+.cc-main {
+  flex: 1;
+  min-width: 0;
+}
 
 .cc-glass {
   background: var(--cc-glass);
@@ -580,7 +665,10 @@ function signOut() {
 }
 
 .cc-card {
-  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 220ms ease, border-color 220ms ease;
+  transition:
+    transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 220ms ease,
+    border-color 220ms ease;
 }
 
 .cc-card:hover {
@@ -620,9 +708,14 @@ function signOut() {
   border: 1px solid var(--cc-control-border);
   color: var(--cc-ink);
   cursor: pointer;
-  transition: transform 180ms ease, box-shadow 180ms ease;
+  transition:
+    transform 180ms ease,
+    box-shadow 180ms ease;
 }
-.cc-mode-pill:hover { transform: translateY(-1px); box-shadow: 0 6px 14px rgba(30, 37, 36, 0.1); }
+.cc-mode-pill:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 14px rgba(30, 37, 36, 0.1);
+}
 
 .cc-mode-knob {
   width: 14px;
@@ -630,9 +723,14 @@ function signOut() {
   border-radius: 999px;
   background: var(--cc-amber);
   transform: translateX(0);
-  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1), background-color 180ms ease;
+  transition:
+    transform 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 180ms ease;
 }
-.cc-mode-knob.is-dark { transform: translateX(6px); background: var(--cc-accent); }
+.cc-mode-knob.is-dark {
+  transform: translateX(6px);
+  background: var(--cc-accent);
+}
 
 .cc-back-pill {
   display: inline-flex;
@@ -646,15 +744,23 @@ function signOut() {
   color: var(--cc-ink);
   background: var(--cc-control-bg);
   border: 1px solid var(--cc-control-border);
-  transition: transform 180ms ease, border-color 180ms ease, box-shadow 180ms ease;
+  transition:
+    transform 180ms ease,
+    border-color 180ms ease,
+    box-shadow 180ms ease;
 }
-.cc-back-arrow { display: inline-block; transition: transform 180ms ease; }
+.cc-back-arrow {
+  display: inline-block;
+  transition: transform 180ms ease;
+}
 .cc-back-pill:hover {
   transform: translateY(-1px);
   border-color: var(--cc-accent);
   box-shadow: 0 6px 14px rgba(30, 37, 36, 0.08);
 }
-.cc-back-pill:hover .cc-back-arrow { transform: translateX(-3px); }
+.cc-back-pill:hover .cc-back-arrow {
+  transform: translateX(-3px);
+}
 
 .cc-cta {
   min-height: 42px;
@@ -681,11 +787,15 @@ function signOut() {
   border-top: 1px solid var(--cc-border);
   opacity: 0;
   animation: ccFadeUp 0.45s cubic-bezier(0.22, 1, 0.36, 1) var(--step-delay, 0.25s) forwards;
-  transition: background-color 180ms ease, transform 180ms ease;
+  transition:
+    background-color 180ms ease,
+    transform 180ms ease;
   border-radius: 10px;
 }
 
-.cc-step:first-child { border-top: none; }
+.cc-step:first-child {
+  border-top: none;
+}
 
 .cc-step::before {
   content: '';
@@ -697,7 +807,9 @@ function signOut() {
   background: var(--cc-border);
 }
 
-.cc-step:last-child::before { display: none; }
+.cc-step:last-child::before {
+  display: none;
+}
 
 .cc-step-node {
   position: absolute;
@@ -734,7 +846,9 @@ function signOut() {
   background: var(--cc-control-bg);
   border: 1px solid var(--cc-control-border);
   outline: none;
-  transition: border-color 180ms ease, box-shadow 180ms ease;
+  transition:
+    border-color 180ms ease,
+    box-shadow 180ms ease;
 }
 
 .cc-thread :deep(textarea:focus) {
@@ -747,7 +861,10 @@ function signOut() {
   background: var(--cc-accent);
   color: #faf2e8;
   font-weight: 700;
-  transition: transform 180ms ease, filter 180ms ease, box-shadow 180ms ease;
+  transition:
+    transform 180ms ease,
+    filter 180ms ease,
+    box-shadow 180ms ease;
 }
 
 .cc-thread :deep(button[type='submit']:hover:not(:disabled)) {
@@ -756,36 +873,78 @@ function signOut() {
   box-shadow: 0 10px 20px color-mix(in srgb, var(--cc-accent) 38%, transparent);
 }
 
-.cc-ink { color: var(--cc-ink); }
-.cc-muted { color: var(--cc-muted); }
-.cc-accent { color: var(--cc-accent); }
-.cc-danger { color: var(--cc-terracotta); }
+.cc-ink {
+  color: var(--cc-ink);
+}
+.cc-muted {
+  color: var(--cc-muted);
+}
+.cc-accent {
+  color: var(--cc-accent);
+}
+.cc-danger {
+  color: var(--cc-terracotta);
+}
 
 @keyframes ccFadeUp {
-  from { opacity: 0; transform: translateY(14px); }
-  to { opacity: 1; transform: translateY(0); }
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 @keyframes ccOrbDriftA {
-  from { transform: translate3d(0, 0, 0) scale(1); }
-  to { transform: translate3d(3.5vw, 2.5vw, 0) scale(1.06); }
+  from {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  to {
+    transform: translate3d(3.5vw, 2.5vw, 0) scale(1.06);
+  }
 }
 
 @keyframes ccOrbDriftB {
-  from { transform: translate3d(0, 0, 0) scale(1); }
-  to { transform: translate3d(-3vw, 3vw, 0) scale(0.95); }
+  from {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  to {
+    transform: translate3d(-3vw, 3vw, 0) scale(0.95);
+  }
 }
 
 @keyframes ccNodePulse {
-  0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--cc-accent) 50%, transparent); }
-  50% { box-shadow: 0 0 0 7px color-mix(in srgb, var(--cc-accent) 0%, transparent); }
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--cc-accent) 50%, transparent);
+  }
+  50% {
+    box-shadow: 0 0 0 7px color-mix(in srgb, var(--cc-accent) 0%, transparent);
+  }
 }
 
-.cc-enter-1 { opacity: 0; animation: ccFadeUp 0.44s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
-.cc-enter-2 { opacity: 0; animation: ccFadeUp 0.48s cubic-bezier(0.22, 1, 0.36, 1) 0.08s forwards; }
-.cc-enter-3 { opacity: 0; animation: ccFadeUp 0.52s cubic-bezier(0.22, 1, 0.36, 1) 0.16s forwards; }
-.cc-enter-4 { opacity: 0; animation: ccFadeUp 0.52s cubic-bezier(0.22, 1, 0.36, 1) 0.24s forwards; }
-.cc-enter-5 { opacity: 0; animation: ccFadeUp 0.52s cubic-bezier(0.22, 1, 0.36, 1) 0.32s forwards; }
+.cc-enter-1 {
+  opacity: 0;
+  animation: ccFadeUp 0.44s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+.cc-enter-2 {
+  opacity: 0;
+  animation: ccFadeUp 0.48s cubic-bezier(0.22, 1, 0.36, 1) 0.08s forwards;
+}
+.cc-enter-3 {
+  opacity: 0;
+  animation: ccFadeUp 0.52s cubic-bezier(0.22, 1, 0.36, 1) 0.16s forwards;
+}
+.cc-enter-4 {
+  opacity: 0;
+  animation: ccFadeUp 0.52s cubic-bezier(0.22, 1, 0.36, 1) 0.24s forwards;
+}
+.cc-enter-5 {
+  opacity: 0;
+  animation: ccFadeUp 0.52s cubic-bezier(0.22, 1, 0.36, 1) 0.32s forwards;
+}
 
 @media (prefers-reduced-motion: reduce) {
   .cc-orb,
@@ -803,7 +962,9 @@ function signOut() {
 }
 
 @media (max-width: 768px) {
-  .cc-layout { flex-direction: column; }
+  .cc-layout {
+    flex-direction: column;
+  }
   .cc-rail {
     position: static;
     width: 100%;
@@ -812,7 +973,15 @@ function signOut() {
     padding: 0.5rem 0.75rem;
     border-radius: 28px;
   }
-  .cc-rail-toggle, .cc-rail-divider { display: none; }
-  .cc-rail-group, .cc-rail-footer { flex-direction: row; align-items: center; width: auto; }
+  .cc-rail-toggle,
+  .cc-rail-divider {
+    display: none;
+  }
+  .cc-rail-group,
+  .cc-rail-footer {
+    flex-direction: row;
+    align-items: center;
+    width: auto;
+  }
 }
 </style>
