@@ -8,6 +8,8 @@ The schema defines **17 explicit secondary indexes** on MySQL including unique k
 
 [Tang’s proposed PR #27](https://github.com/zubaria154/Campuscare/pull/27) at `ffe2bc8` uses the same schema. Its three new operations use the existing notification table and Sanctum credentials. See [the proposed inbox contract](issue-api-week3.md#proposed-notifications-in-pr-27).
 
+[PR #30](https://github.com/zubaria154/Campuscare/pull/30) adds [reporter feedback](issue-api-week3.md#reporter-feedback) using the existing `feedback` table. This updates the API behaviour described in [PR #29](https://github.com/zubaria154/Campuscare/pull/29). Neither feedback nor the notification preview requires a migration.
+
 ## Entity relationships
 
 Each diagram shows part of the same database. `PK`, `FK` and `UK` mark primary, foreign and single-column unique keys. The [index tables](#indexes) list composite keys. Solid links show foreign keys. The dotted notification link shows a Laravel polymorphic association.
@@ -180,7 +182,7 @@ erDiagram
 
 ## How the application uses the schema
 
-| Area | Behaviour on `develop` |
+| Area | Behaviour with reporter feedback enabled |
 | --- | --- |
 | Accounts | Roles are `student`, `staff` and `admin`. Account states are `pending`, `active` and `disabled`. Registration creates a pending student with an optional department. Admin approval activates the student and revokes their registration tokens. |
 | Reports | Students supply a title, description, active category and three location fields (`location_building`, `location_floor`, `location_room`). The [controller](../app/Http/Controllers/IssueController.php) sets the reporter, starts the issue at `submitted` and fills any omitted priority from `categories.default_priority`. Every stored issue has a priority. Priorities are `high`, `medium` and `low`. |
@@ -189,14 +191,16 @@ erDiagram
 | Service targets | Assignment requires active staff in the selected department and copies `departments.slas_hours` into `issues.target_hours`. Migration 000003 backfills reports that already have a department using its target at migration time. Reports without a department retain `NULL`. The dashboard measures service compliance for resolved or closed reports with a valid creation-to-resolution interval and a target. |
 | Comments and attachments | Replies share their parent’s issue and visibility. Only assigned staff and admins can read internal notes. Attachments store private file metadata. The download route checks both the signed URL and the caller’s access to the issue. |
 | Following | `bookmarks` records follows. The reporter follows on submission and the assignee follows on assignment. A bookmark grants no additional access to an issue. |
-| Feedback and settings | MySQL enforces `valid_rating CHECK (rating BETWEEN 1 AND 5)` and one rating per issue and user pair. The dashboard aggregates ratings. The [API routes](../routes/api.php) expose no feedback submission or settings management endpoints. |
+| Feedback | MySQL enforces `valid_rating CHECK (rating BETWEEN 1 AND 5)` and a unique `(issue_id, user_id)` pair. The [controller](../app/Http/Controllers/IssueFeedbackController.php) locks the report and accepts a single rating from its active student reporter after resolution or closure. The API limits the optional comment to 1,000 characters. |
+| Ratings and deletion | A review leaves status and history unchanged. Soft deletion retains the feedback row but excludes the issue from dashboard rating counts and averages. Hard deletion of the issue cascades to feedback. |
+| Settings | The schema includes settings storage. The [API routes](../routes/api.php) expose no settings management endpoint. |
 
 ### Notification storage proposed in PR #27
 
-The proposed [listener](https://github.com/zubaria154/Campuscare/blob/ffe2bc8ea7a7b64070bf118b90e94b407708c2a8/app/Listeners/RecordIssueNotifications.php) writes one row per eligible recipient in the same transaction as submission, a status change or a comment. Recipients are active admins, the active assigned staff member and the active student reporter. Internal notes exclude the student. An eligible actor also receives a row so their other devices can refresh.
+The proposed [listener](https://github.com/zubaria154/Campuscare/blob/ffe2bc8ea7a7b64070bf118b90e94b407708c2a8/app/Listeners/RecordIssueNotifications.php) writes one row per eligible recipient in the same transaction as a submission, a status change, a comment or a successful feedback submission. A rejected or duplicate rating creates no inbox rows. Recipients are active admins, the active assigned staff member and the active student reporter. Internal notes exclude the student. An eligible actor also receives a row so their other devices can refresh.
 
 - `notifications.id` is a UUID. `notifiable_type` and `notifiable_id` identify the recipient.
-- `type` stores `issue.submitted`, `issue.status` or `issue.comment`. The JSON text in `data` contains only `issue_id` and the status at that time, for example `{"issue_id":42,"status":"assigned"}`.
+- `type` stores `issue.submitted`, `issue.status`, `issue.comment` or, with PR #30, `issue.feedback`. The rating and comment stay out of the inbox. The JSON text in `data` contains only `issue_id` and the status at that time, for example `{"issue_id":42,"status":"assigned"}`.
 - `read_at` stays `NULL` until the recipient marks the notification as read. The historical issue ID in `data` has no foreign key. Fetch the current issue under its own access policy.
 
 ## Foreign keys and deletion

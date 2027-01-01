@@ -93,8 +93,8 @@ done
   unset APP_KEY DB_PASSWORD PUSHER_APP_SECRET
   export NODE_PATH="$work/node_modules"
   if [[ ${CHECK_SWAGGER_UI:-0} == 1 ]]; then
-    if ! node docs/paul/swagger-smoke.cjs; then
-      # Only unauthenticated reads have run. Print exception classes, never raw logs.
+    if ! node docs/paul/swagger-smoke.cjs "$work/routes.json"; then
+      # Only guest requests have run. Print exception classes, never raw logs.
       grep -Eo '[[:alnum:]_]+(Exception|Error)' "$work/http.log" | sort -u | head || true
       exit 1
     fi

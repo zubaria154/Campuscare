@@ -1,9 +1,6 @@
 # CampusCare API reference
 
-The [current specification](openapi.yaml) covers the 22 operations on 17 paths in the group’s [develop snapshot](https://github.com/zubaria154/Campuscare/tree/322554685b273e4a6e6f36f1afca88c5a5593720). The [PR #27 preview](openapi-pr27.yaml) references those paths and adds three proposed operations. [Install the backend](installation.md) or [run the Postman collection](testing.md).
-
-**Feedback branch** · [Reporter ratings](#feedback-and-ratings) add one operation to that baseline,
-bringing the total to 23 operations on 18 paths. See the [current verification results](testing.md#feedback-verification).
+The [feedback API](openapi.yaml) includes [reporter ratings](#feedback-and-ratings) and covers 23 operations on 18 paths. The [PR #27 preview](openapi-pr27.yaml) reuses them and adds the inbox, read acknowledgement and private channel authorization, for 26 operations on 21 paths. [Install the backend](installation.md) or [run the verification suite](testing.md#feedback-verification).
 
 ## Start a session
 
@@ -52,7 +49,7 @@ Students see their own issues. Staff see issues assigned to them. Admins see all
 | --- | --- |
 | GET /issues | 200 with `data`, `links` and `meta`. The caller's role limits the results before filtering |
 | POST /issues | Student only. 201 with the new submitted issue and attachments |
-| GET /issues/{issue} | 200 with attachments and chronological history |
+| GET /issues/{issue} | 200 with attachments, chronological history and the reporter’s review or null |
 | PATCH /issues/{issue} | 200 with the edited record. Supply at least one editable field |
 | PUT /issues/{issue} | Same partial-edit semantics as PATCH |
 | DELETE /issues/{issue} | Admin only. 204 with no body. Soft-deleted records return 404 |
@@ -94,7 +91,7 @@ Use the matching staff profile's `department_id` and `id`. Any reader may post a
 
 ## Feedback and ratings
 
-This branch adds one operation to the shared API, bringing the total to 23 operations on 18 paths.
+Use `POST /issues/{issue}/feedback` with the API base above.
 The database already enforces a unique issue and reviewer pair. No migration is needed.
 Only the active student reporter can rate their own `resolved` or `closed` issue, once.
 A review does not change the issue status or create a history entry.

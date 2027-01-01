@@ -3,9 +3,10 @@ info:
   title: CampusCare database and issue API
   version: 1.0.0
   description: >-
-    Shared API at develop 3225546. See openapi-pr27.yaml for the three proposed notification operations. Send Accept: application/json. Authorize with the raw
-    Sanctum token returned by login. Only the signed attachment URL includes its own /api/v1 prefix. See
-    api.md for scope and testing.md for the executable collection.
+    The issue API includes the reporter feedback operation from PR 30. The PR 27
+    notification preview in openapi-pr27.yaml references these paths. Send Accept:
+    application/json and authorize with the raw Sanctum token returned by login.
+    Only signed attachment URLs already include the /api/v1 prefix.
 servers:
   - url: http://127.0.0.1:8184/api/v1
     description: Isolated local demo
@@ -611,7 +612,8 @@ paths:
       summary: Read an issue
       description: >-
         The reporting student, assigned staff member or an administrator may access this issue. Includes
-        attachment links and status history with private fields omitted for students.
+        attachment links, status history with private fields omitted for students and the
+        reporter's review. The review is null until feedback is submitted. Lists omit it.
       parameters:
         - name: issue
           in: path
@@ -881,6 +883,8 @@ paths:
       description: >-
         Only the active student who reported the issue can submit feedback. Use a JSON integer
         for rating and omit identity fields. A duplicate or an unfinished issue returns 409.
+        The operation leaves the issue status and history unchanged. With PR 27 installed,
+        a successful submission creates an issue.feedback notification without the review text.
       parameters:
         - name: issue
           in: path

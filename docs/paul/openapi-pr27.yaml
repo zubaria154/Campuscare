@@ -3,8 +3,9 @@ info:
   title: CampusCare database and issue API with PR 27
   version: 1.1.0
   description: >-
-    Integration preview for Tang's notification routes at ffe2bc8. The 22 shared operations
-    reference the baseline file. Use an active Sanctum bearer token on protected routes.
+    This preview reuses all 23 shared operations including reporter feedback from PR 30
+    and adds three notification operations from PR 27 at ffe2bc8. Use an active Sanctum
+    bearer token on protected routes.
 servers:
   - url: http://127.0.0.1:8184/api/v1
     description: Isolated local demo
@@ -41,6 +42,8 @@ paths:
     $ref: './openapi.yaml#/paths/~1attachments~1{attachment}'
   /issues/{issue}/status:
     $ref: './openapi.yaml#/paths/~1issues~1{issue}~1status'
+  /issues/{issue}/feedback:
+    $ref: './openapi.yaml#/paths/~1issues~1{issue}~1feedback'
   /issues/{issue}/history:
     $ref: './openapi.yaml#/paths/~1issues~1{issue}~1history'
   /issues/{issue}/comments:
@@ -74,8 +77,14 @@ paths:
                       required: [id, type, data, created_at, read_at]
                       properties:
                         id: {type: string, format: uuid}
-                        type: {type: string}
-                        data: {type: object}
+                        type: {type: string, example: issue.feedback}
+                        data:
+                          type: object
+                          required: [issue_id, status]
+                          additionalProperties: false
+                          properties:
+                            issue_id: {type: integer, minimum: 1}
+                            status: {type: string, example: resolved}
                         created_at: {type: string, format: date-time}
                         read_at: {type: string, format: date-time, nullable: true}
         '401':

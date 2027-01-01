@@ -14,8 +14,14 @@ const ajv = addFormats(new Ajv({strictSchema: false, strictTypes: false, allErro
 
 async function run() {
   const realtime = process.env.CHECK_REALTIME === '1';
-  const file = realtime ? 'openapi-pr27.yaml' : 'openapi.yaml';
-  const spec = await SwaggerParser.validate(path.join(__dirname, file), {resolve: {http: false}});
+  // Check the preview on both builds, even when notification routes are not installed.
+  const baseline = await SwaggerParser.validate(path.join(__dirname, 'openapi.yaml'), {resolve: {external: false}});
+  const preview = await SwaggerParser.validate(path.join(__dirname, 'openapi-pr27.yaml'), {resolve: {http: false}});
+  for (const [uri, item] of Object.entries(baseline.paths)) {
+    assert.ok(Object.hasOwn(preview.paths, uri), 'Notification preview is missing ' + uri);
+    assert.deepEqual(preview.paths[uri], item, 'Notification preview differs from baseline at ' + uri);
+  }
+  const spec = realtime ? preview : baseline;
   const routes = JSON.parse(fs.readFileSync(path.join(dir, 'routes.json'), 'utf8'));
   const actual = routes.flatMap(({method, uri}) => method.split('|')
     .filter(m => m !== 'HEAD').map(m => m + ' ' + uri.replace(/^api\/v1/, '')));

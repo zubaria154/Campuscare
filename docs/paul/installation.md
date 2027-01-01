@@ -1,13 +1,13 @@
 # Install the CampusCare database and API
 
-Use this guide with the current team backend and Paul's documentation. The Vue client runs separately. The [API reference](api.md) distinguishes the 22 operations on develop at `3225546` from the [proposed PR #27 routes](../issue-api-week3.md#proposed-notifications-in-pr-27). The [test guide](testing.md) explains how to verify both builds in separate copies.
+This checkout includes the [feedback API](api.md#feedback-and-ratings) and the [ERD](../database-erd.md). The Vue client runs separately. Use the [test guide](testing.md#reproduce-the-notification-preview) to check all 26 operations with Tang’s PR #27 in an isolated copy. The feedback build alone exposes 23 operations.
 
 ## 1. Prepare an isolated checkout
 
 Use a clean Bash session on macOS or Linux, with Git, PHP 8.2+ (PHP 8.3 or 8.4 recommended), Composer 2, MySQL 8.4 server and client, OpenSSL and curl. Enable PHP's PDO MySQL, mbstring, fileinfo and XML extensions. The default PHPUnit suite also needs PDO SQLite. This setup uses file sessions, file cache and a synchronous queue, so no Redis or worker is needed.
 
 ```bash
-git clone --branch docs/paul-erd-api-pr27 --single-branch \
+git clone --branch fix/paul-erd-swagger-feedback \
   https://github.com/zubaria154/Campuscare.git CampusCare-handoff
 cd CampusCare-handoff
 umask 077

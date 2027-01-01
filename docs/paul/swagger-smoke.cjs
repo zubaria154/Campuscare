@@ -1,5 +1,6 @@
 // Exercise Swagger UI through the browser, with all network requests confined to this demo.
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
 const {chromium} = require('playwright-core');
 
 async function smoke() {
@@ -26,10 +27,10 @@ async function smoke() {
     assert.equal(guest.request().postDataJSON().rating, 5);
     assert.ok((await guest.json()).message);
     console.log('Swagger UI POST /issues/1/feedback returned 401 as a guest');
-    const operations = page.locator('div.opblock:not([id$="-submitIssueFeedback"])');
-    await operations.first().waitFor();
+    const operations = page.locator('div.opblock');
     const realtime = process.env.CHECK_REALTIME === '1';
-    const count = realtime ? 25 : 22;
+    const routes = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
+    const count = routes.flatMap(route => route.method.split('|')).filter(method => method !== 'HEAD').length;
     await operations.nth(count - 1).waitFor();
     assert.equal(await operations.count(), count);
     assert.equal(await page.locator('.errors-wrapper').count(), 0, 'Swagger UI reported errors');
@@ -61,7 +62,6 @@ async function smoke() {
       assert.equal(response.status(), status);
       assert.ok(valid(await response.json()), route + ' returned unexpected data');
     }
-    console.log('Total Swagger UI operations including feedback: ' + await page.locator('div.opblock').count());
   } finally {
     await browser.close();
   }
