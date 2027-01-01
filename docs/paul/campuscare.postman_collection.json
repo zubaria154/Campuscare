@@ -2,7 +2,7 @@
   "info": {
     "name": "CampusCare | Database and API verification",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
-    "description": "Run in order using a fresh disposable local CampusDemoSeeder database. Requires a private demoPassword environment value and probe.png in the working directory. Creates a test student and soft-deletes its own report. See testing.md."
+    "description": "Run in order using a fresh disposable local CampusDemoSeeder database. Requires a private demoPassword environment value and probe.png in the working directory. Creates a test student and soft-deletes its own report. See testing.md. Set realtime=true only for the PR #27 API with local channel signing enabled. Otherwise the runner jumps over the optional inbox tests."
   },
   "variable": [
     {
@@ -1582,6 +1582,47 @@
       ]
     },
     {
+      "name": "Unfinished reports cannot be rated",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/issues/{{issueId}}/feedback",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{student}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"rating\": 1,\n  \"comment\": \"The repair took several visits.\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 409\", () => pm.response.to.have.status(409));"
+            ]
+          }
+        }
+      ]
+    },
+    {
       "name": "Move to resolved",
       "request": {
         "method": "PATCH",
@@ -1730,6 +1771,351 @@
               "pm.test(\"Admin can see transition note\", () => {",
               "  const data = pm.response.json();",
               "  pm.expect(data.data[1].note).to.eql('Network team to inspect');",
+              "});",
+              "if (pm.environment.get('realtime') !== 'true') {",
+              "  pm.execution.setNextRequest('Student deletion forbidden');",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "[PR 27] Guests cannot open the inbox",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/notifications",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 401\", () => pm.response.to.have.status(401));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "[PR 27] Reject a zero page",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/notifications?page=0",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{student}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 422\", () => pm.response.to.have.status(422));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "[PR 27] Student receives no internal note",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/notifications",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{student}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Student receives no internal note\", () => {",
+              "  const inbox = pm.response.json();",
+              "  pm.expect(inbox.has_more).to.eql(false);",
+              "  pm.expect(inbox.unread_count).to.eql(7);",
+              "  pm.expect(inbox.data).to.have.lengthOf(7);",
+              "  pm.expect(inbox.data.filter(n => n.type === 'issue.comment')).to.have.lengthOf(1);",
+              "  pm.expect(inbox.data.filter(n => n.type === 'issue.status')).to.have.lengthOf(5);",
+              "  inbox.data.forEach(n => {",
+              "    pm.expect(n).to.have.all.keys('id', 'type', 'data', 'created_at', 'read_at');",
+              "    pm.expect(n.data).to.have.all.keys('issue_id', 'status');",
+              "    pm.expect(n.data.issue_id).to.eql(Number(pm.variables.get('issueId')));",
+              "    pm.expect(n.read_at).to.eql(null);",
+              "  });",
+              "  const submitted = inbox.data.find(n => n.type === 'issue.submitted');",
+              "  pm.expect(submitted.data.status).to.eql('submitted');",
+              "  pm.variables.set('noticeId', submitted.id);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "[PR 27] Staff cannot mark the student notification",
+      "request": {
+        "method": "PATCH",
+        "url": "{{baseUrl}}/notifications/{{noticeId}}/read",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{staff}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 404\", () => pm.response.to.have.status(404));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "[PR 27] Reporter marks their notification read",
+      "request": {
+        "method": "PATCH",
+        "url": "{{baseUrl}}/notifications/{{noticeId}}/read",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{student}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 204\", () => pm.response.to.have.status(204));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "[PR 27] Reading again is idempotent",
+      "request": {
+        "method": "PATCH",
+        "url": "{{baseUrl}}/notifications/{{noticeId}}/read",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{student}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 204\", () => pm.response.to.have.status(204));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "[PR 27] Unread count decreases once",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/notifications",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{student}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Unread count decreases once\", () => {",
+              "  const inbox = pm.response.json();",
+              "  pm.expect(inbox.unread_count).to.eql(6);",
+              "  const seen = inbox.data.filter(n => n.read_at !== null);",
+              "  pm.expect(seen).to.have.lengthOf(1);",
+              "  pm.expect(seen[0].id).to.eql(pm.variables.get('noticeId'));",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "[PR 27] Reject a malformed socket",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/broadcasting/auth",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{student}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"channel_name\": \"private-users.{{studentId}}\",\n  \"socket_id\": \"bad\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 422\", () => pm.response.to.have.status(422));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "[PR 27] Reject another user channel",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/broadcasting/auth",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{student}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"channel_name\": \"private-users.{{staffId}}\",\n  \"socket_id\": \"123.456\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 403\", () => pm.response.to.have.status(403));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "[PR 27] Authorize the student channel",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/broadcasting/auth",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{student}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"channel_name\": \"private-users.{{studentId}}\",\n  \"socket_id\": \"123.456\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Authorize the student channel\", () => {",
+              "  pm.expect(pm.response.json().auth).to.be.a('string').and.not.empty;",
               "});"
             ]
           }
@@ -1759,6 +2145,398 @@
             "type": "text/javascript",
             "exec": [
               "pm.test(\"HTTP 403\", () => pm.response.to.have.status(403));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Guest cannot submit feedback",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/issues/{{issueId}}/feedback",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"rating\": 1,\n  \"comment\": \"The repair took several visits.\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 401\", () => pm.response.to.have.status(401));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Assigned staff cannot rate a report",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/issues/{{issueId}}/feedback",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{staff}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"rating\": 1,\n  \"comment\": \"The repair took several visits.\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 403\", () => pm.response.to.have.status(403));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Admin cannot rate on behalf of the student",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/issues/{{issueId}}/feedback",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{admin}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"rating\": 1,\n  \"comment\": \"The repair took several visits.\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 403\", () => pm.response.to.have.status(403));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Rating must be between one and five",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/issues/{{issueId}}/feedback",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{student}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"rating\": 6\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 422\", () => pm.response.to.have.status(422));",
+              "pm.test(\"Rating must be between one and five\", () => {",
+              "  const data = pm.response.json();",
+              "  pm.expect(data.errors).to.have.property('rating');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Client cannot override the author",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/issues/{{issueId}}/feedback",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{student}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"rating\": 4,\n  \"user_id\": 1\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 422\", () => pm.response.to.have.status(422));",
+              "pm.test(\"Client cannot override the author\", () => {",
+              "  const data = pm.response.json();",
+              "  pm.expect(data.errors).to.have.property('user_id');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Detail has no review before submission",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/issues/{{issueId}}",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{student}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Detail has no review before submission\", () => {",
+              "  const data = pm.response.json();",
+              "  pm.expect(data.review).to.eql(null);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reporter rates the closed issue",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/issues/{{issueId}}/feedback",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{student}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"rating\": 1,\n  \"comment\": \"The repair took several visits.\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+              "pm.test(\"Reporter rates the closed issue\", () => {",
+              "  const data = pm.response.json();",
+              "  pm.expect(data).to.eql({\"data\": {\"rating\": 1, \"comment\": \"The repair took several visits.\"}});",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "A retry cannot replace a rating",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/issues/{{issueId}}/feedback",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{student}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"rating\": 5\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 409\", () => pm.response.to.have.status(409));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Issue detail includes the original review",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/issues/{{issueId}}",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{student}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Issue detail includes the original review\", () => {",
+              "  const data = pm.response.json();",
+              "  pm.expect(data.review).to.eql({\"rating\": 1, \"comment\": \"The repair took several visits.\"});",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Dashboard counts the review once",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/dashboard?days=0",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{admin}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Dashboard counts the review once\", () => {",
+              "  const data = pm.response.json();",
+              "  pm.expect(data.rating_count).to.eql(3);",
+              "  pm.expect(data.rating).to.eql(3);",
+              "});"
             ]
           }
         }
@@ -1815,6 +2593,80 @@
             "type": "text/javascript",
             "exec": [
               "pm.test(\"HTTP 404\", () => pm.response.to.have.status(404));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Deleted issue rejects feedback",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/issues/{{issueId}}/feedback",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{student}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"rating\": 1,\n  \"comment\": \"The repair took several visits.\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 404\", () => pm.response.to.have.status(404));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Dashboard excludes deleted reports",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/dashboard?days=0",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{admin}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Dashboard excludes deleted reports\", () => {",
+              "  const data = pm.response.json();",
+              "  pm.expect(data.rating_count).to.eql(2);",
+              "  pm.expect(data.rating).to.eql(4);",
+              "});"
             ]
           }
         }
