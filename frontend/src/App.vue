@@ -13,7 +13,9 @@ const ready = ref(false)
 const loadFailed = ref(false)
 const reload = () => window.location.reload()
 
-const isFullBleedGuest = computed(() => route.name === 'sign-in' || route.name === 'register')
+const isFullBleedGuest = computed(() =>
+  ['sign-in', 'register', 'not-found', 'no-access'].includes(route.name),
+)
 
 router.isReady().then(
   () => (ready.value = true),
