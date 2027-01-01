@@ -4,15 +4,17 @@ Use the disposable runner for repeatable evidence. To explore the endpoints your
 
 ## Feedback verification
 
-The [feedback build](api.md#feedback-and-ratings) combines the documentation from [#29](https://github.com/zubaria154/Campuscare/pull/29) and the reporter API from [#30](https://github.com/zubaria154/Campuscare/pull/30). The preview adds [Tang’s #27](https://github.com/zubaria154/Campuscare/pull/27) at `ffe2bc8`. Both builds use the same six migrations.
+The [assignment directory](api.md#assignment-directory) builds on [#31](https://github.com/zubaria154/Campuscare/pull/31), which combines the documentation from [#29](https://github.com/zubaria154/Campuscare/pull/29) and the reporter API from [#30](https://github.com/zubaria154/Campuscare/pull/30). The preview adds [Tang’s #27](https://github.com/zubaria154/Campuscare/pull/27) at `ffe2bc8`. Both builds use the same six migrations.
 
 The [contract check](contract.cjs) resolves both specifications on every run and verifies that each shared path has the same definition. It then checks the active specification and the team OpenAPI document against Laravel. The [Chrome check](swagger-smoke.cjs) counts all rendered operations, including the feedback form, and compares them with the route registry.
 
-| Expected result | Feedback build | With #27 |
+| Expected result | Directory build | With #27 |
 | --- | --- | --- |
-| Operations and paths | 23 operations on 18 paths | 26 operations on 21 paths |
-| Newman | 66 requests, 113 assertions | 76 requests, 126 assertions |
-| Live Swagger UI requests | 4 | 5 |
+| Operations and paths | 24 operations on 19 paths | 27 operations on 22 paths |
+| Newman | 73 requests, 122 assertions | 83 requests, 135 assertions |
+| Live Swagger UI requests | 5 | 6 |
+
+Chrome calls `GET /directory` as a guest and verifies a 401 without staff details. Newman checks guest, pending, student, staff and admin access. It selects a staff member by department and sends both returned IDs to the assignment endpoint. It checks the saved assignee and SLA hours.
 
 Chrome submits a guest rating and expects JSON 401. Newman checks a successful reporter submission (201), duplicate rejection (409), the saved review and dashboard totals. The database check confirms one unchanged review after retry and soft deletion. See [the recorded results](README.md#verification).
 
@@ -37,7 +39,7 @@ The script starts a temporary MySQL 8.4 container on a loopback-only port. It ch
 
 ### Reproduce the notification preview
 
-Run the commands above in a clean checkout of this branch to verify the feedback build. For the combined build, use Bash and Git 2.38 or newer in a full clone with the commit from #27 available. The following exports an isolated tree without checking out or updating either source branch. The preview uses the committed specifications unchanged.
+Run the commands above in a clean checkout of this branch to verify the directory build. For the combined build, use Bash and Git 2.38 or newer in a full clone with the commit from #27 available. The following exports an isolated tree without checking out or updating either source branch. The preview uses the committed specifications unchanged. To include [Phyu’s #32](https://github.com/zubaria154/Campuscare/pull/32) as well, use `5d9c16e8909b71bf3c17c2eaca989061030860ea` for `notifications` below. That commit includes the same #27 backend.
 
 ```bash
 (
@@ -69,8 +71,8 @@ The [Postman v2.1 collection](campuscare.postman_collection.json) runs through N
 1. Import the collection in a private local Postman workspace. Keep the default origin `http://127.0.0.1:8184` and the API base `{{origin}}/api/v1`.
 2. Create a local environment and set the private value of `demoPassword` to the temporary classroom password used while seeding. Use a hex password from `openssl rand -hex 20` when setting up the demo so JSON interpolation needs no escaping. Do not sync, export or commit this value.
 3. Set Postman's working directory to a private temporary folder. Run the following command from the repository root to create the tiny test photo. Select that folder in Postman. If prompted, select `probe.png` for the photo field of “Student submits a private photo”.
-4. Run the **entire collection once in order** in Collection Runner. Leave every request enabled. On the feedback build, leave the environment variable `realtime` unset. For the #27 preview with local signing enabled, set it to `true`. Use the automated runner above to configure isolated signing and queue handling. Run-scoped variables carry tokens, IDs and the signed path. Individual sends do not preserve those variables across requests.
-5. Expect 66 requests and 113 assertions on the feedback build, or 76 requests and 126 assertions on the preview. These include deliberate 401, 403, 404, 409 and 422 responses. The additional requests check inbox visibility, UUID ownership, repeated reads, unread counts and channel access. Clear the local password after testing. Avoid sharing raw request histories or exports that contain tokens, signed links or credentials.
+4. Run the **entire collection once in order** in Collection Runner. Leave every request enabled. On the directory build, leave the environment variable `realtime` unset. For the #27 preview with local signing enabled, set it to `true`. Use the automated runner above to configure isolated signing and queue handling. Run-scoped variables carry tokens, IDs and the signed path. Individual sends do not preserve those variables across requests.
+5. Expect 73 requests and 122 assertions on the directory build, or 83 requests and 135 assertions on the preview. These include deliberate 401, 403, 404, 409 and 422 responses. The additional requests check inbox visibility, UUID ownership, repeated reads, unread counts and channel access. Clear the local password after testing. Avoid sharing raw request histories or exports that contain tokens, signed links or credentials.
 
 ```bash
 photo_dir=$(mktemp -d)
@@ -89,7 +91,7 @@ BROADCAST_CONNECTION=pusher QUEUE_CONNECTION=null \
 
 ## 3. Explore Swagger UI locally
 
-Use the same demo checkout. Stop the ordinary PHP development server with Ctrl+C first. The local server selects [the feedback specification](openapi.yaml) or [the #27 preview](openapi-pr27.yaml) for the installed backend. Keep both files together so Swagger UI can resolve the shared paths. It adds no production routes. No hosted validator is used.
+Use the same demo checkout. Stop the ordinary PHP development server with Ctrl+C first. The local server selects [the directory specification](openapi.yaml) or [the #27 preview](openapi-pr27.yaml) for the installed backend. Keep both files together so Swagger UI can resolve the shared paths. It adds no production routes. No hosted validator is used.
 
 ```bash
 ui=$(mktemp -d)
@@ -98,7 +100,7 @@ SWAGGER_UI_DIST="$ui/node_modules/swagger-ui-dist" \
   php -S 127.0.0.1:8184 -t public docs/paul/swagger.php
 ```
 
-Open [local Swagger UI](http://127.0.0.1:8184/). Expand **GET /health**, select **Try it out**, then **Execute**. Repeat for **GET /departments**. An unauthenticated **GET /issues** should return 401. To check feedback without changing data, leave the session signed out and execute **POST /issues/{issue}/feedback** with issue ID `1` and the example JSON. Expect 401. With #27 installed, **GET /notifications** also returns 401 for a guest. To explore protected calls, sign in with a demo account via **POST /auth/login**, paste just the returned token into **Authorize**, then run the [queue example](api.md#filters-dashboard-and-sla). Revoke the token through **POST /auth/logout**, clear the authorization and stop the server.
+Open [local Swagger UI](http://127.0.0.1:8184/). Expand **GET /health**, select **Try it out**, then **Execute**. Repeat for **GET /departments**. Both **GET /issues** and **GET /directory** should return 401 for a guest. To check feedback without changing data, leave the session signed out and execute **POST /issues/{issue}/feedback** with issue ID `1` and the example JSON. Expect 401. With #27 installed, **GET /notifications** also returns 401 for a guest. To explore protected calls, sign in with a demo account via **POST /auth/login**, paste just the returned token into **Authorize**, then run the [queue example](api.md#filters-dashboard-and-sla). As an admin, execute **GET /directory**, select an ID from `departments` and repeat with `department_id`. Every returned staff entry must belong to that department. A student or staff token must receive 403. Revoke the token through **POST /auth/logout**, clear the authorization and stop the server.
 
 ## 4. Interpret the results
 

@@ -1,6 +1,6 @@
 # CampusCare API reference
 
-The [feedback API](openapi.yaml) includes [reporter ratings](#feedback-and-ratings) and covers 23 operations on 18 paths. The [PR #27 preview](openapi-pr27.yaml) reuses them and adds the inbox, read acknowledgement and private channel authorization, for 26 operations on 21 paths. [Install the backend](installation.md) or [run the verification suite](testing.md#feedback-verification).
+The [API](openapi.yaml) includes the [assignment directory](#assignment-directory) and [reporter ratings](#feedback-and-ratings) and covers 24 operations on 19 paths. The [PR #27 preview](openapi-pr27.yaml) reuses them and adds the inbox, read acknowledgement and private channel authorization, for 27 operations on 22 paths. [Install the backend](installation.md) or [run the verification suite](testing.md#feedback-verification).
 
 ## Start a session
 
@@ -16,6 +16,7 @@ Use `http://127.0.0.1:8184/api/v1` for the local demo. All paths below are relat
 | POST /auth/logout | Authenticated | 200 and revocation of the current token |
 | PATCH /users/{user}/approve | Active admin | 200 with the approved student. All prior student tokens are revoked |
 | GET /categories | Active accounts | 200 with active IDs, names and default priorities |
+| GET /directory | Active admin | 200 with [assignment options](#assignment-directory) |
 
 Registration requires `name`, `email`, `password` and matching `password_confirmation`. The optional `department_id` must exist if supplied. Use at least eight characters and at most 72 bytes. The pending token lasts 30 minutes and allows profile checks and sign-out. An administrator approves the student with an empty PATCH request. Then log in with email and password to obtain a new portal token. Login lasts two hours or 30 days with `remember: true`.
 
@@ -40,6 +41,32 @@ For the classroom fixture, use a seeded account and the temporary password from 
   call_api -X POST "$base/auth/logout"
 )
 ```
+
+## Assignment directory
+
+An active admin can call `GET /directory` to populate both selectors on the assignment screen. The response follows [Tang’s directory](https://github.com/westhappy/CampusCare/blob/61af2be9d2114632a347a230c00ebc9526ef6390/app/Http/Controllers/DirectoryController.php#L12-L18) and [technician selector](https://github.com/westhappy/CampusCare/blob/61af2be9d2114632a347a230c00ebc9526ef6390/frontend/src/RepairPanel.vue#L23-L30). Read `departments`, `staff` and `categories` at the response root. Departments include `slas_hours`. Each staff record contains only `id`, `name` and `department_id`. Only active staff with a department can be assigned.
+
+The [group Axios client](../../frontend/src/api/client.js) already supplies the `/api/v1` prefix and the session token. On opening the screen, load the options once. Clear the selected technician whenever the department changes. Use numeric IDs for both selections.
+
+```js
+const { data: directory } = await api.get('/directory')
+const staffFor = (departmentId) =>
+  directory.staff.filter((person) => person.department_id === Number(departmentId))
+
+// Call after the admin selects a technician for an acknowledged issue.
+async function assign(issueId, departmentId, staffId) {
+  const { data: issue } = await api.patch('/issues/' + issueId + '/status', {
+    status: 'assigned',
+    department_id: Number(departmentId),
+    assigned_to: Number(staffId),
+  })
+  return issue
+}
+```
+
+For server-side filtering, `GET /directory?department_id=2` limits only `staff`. Use an existing ID from `departments`. An empty team returns `200` with `staff: []`. Disable assignment until a technician is available. An invalid or unknown department returns `422`.
+
+Signed-out requests return `401`. Students and staff receive `403`. Keep results in memory only while the admin needs them. The assignment endpoint checks eligibility again. If it returns `422` for `assigned_to`, reload the options and ask the admin to select again. A technician may have moved or lost access.
 
 ## Issues and photos
 

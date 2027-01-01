@@ -10,6 +10,7 @@ This describes the integration target. Check which PRs are included in your chec
 | --- | --- | --- |
 | GET /health | Public | 200, `{"status":"ok"}` |
 | GET /departments | Public | 200, array of IDs and names |
+| GET /directory | Active admin, optional `department_id` | 200, [departments, eligible staff and categories](paul/api.md#assignment-directory) |
 | POST /auth/register | Public. Send name, email, password (8 characters minimum, 72 bytes maximum), password_confirmation and optional department_id. The server assigns the student role. | 201, pending user and 30-minute profile token |
 | PATCH /users/{user}/approve | Active admin, pending student only | 200, active user. Registration tokens are revoked. |
 | POST /auth/login | Email, password and optional boolean remember. Requires an active account. | 200, user, token and expires_at. Lifetime is two hours or 30 days with remember enabled. |

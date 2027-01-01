@@ -10,6 +10,7 @@ Use `/api/v1` with `Accept: application/json`. Sign in via `POST /auth/login` an
 
 | Method and path relative to /api/v1 | Access | Successful response |
 | --- | --- | --- |
+| `GET /directory` | Active admin, optional `department_id` | 200, [assignment options](paul/api.md#assignment-directory) for `department_id` and `assigned_to` |
 | `PATCH /issues/{issue}/status` | Admin or authorised assignee, according to the table below | 200, updated issue with history |
 | `GET /issues/{issue}/history` | Reporter, assigned staff or admin | 200, chronological `data` array |
 | `GET /issues/{issue}/comments?page=1` | Reporter, assigned staff or admin | 200, oldest first, 20 visible comments per page in `data` with `links` and `meta` |
@@ -74,7 +75,7 @@ The reporter, assigned staff and admins see the same object in `review` on `GET 
 
 ## Proposed notifications in PR #27
 
-In [PR #27](https://github.com/zubaria154/Campuscare/pull/27) at [`ffe2bc8`](https://github.com/zubaria154/Campuscare/commit/ffe2bc8ea7a7b64070bf118b90e94b407708c2a8), Tang’s [proposed routes](https://github.com/zubaria154/Campuscare/blob/ffe2bc8ea7a7b64070bf118b90e94b407708c2a8/routes/api.php) increase the [feedback API](paul/openapi.yaml) from 23 to 26 operations in the [combined preview](paul/openapi-pr27.yaml). The following routes require an active portal token and are absent from the `3225546` baseline.
+In [PR #27](https://github.com/zubaria154/Campuscare/pull/27) at [`ffe2bc8`](https://github.com/zubaria154/Campuscare/commit/ffe2bc8ea7a7b64070bf118b90e94b407708c2a8), Tang’s [proposed routes](https://github.com/zubaria154/Campuscare/blob/ffe2bc8ea7a7b64070bf118b90e94b407708c2a8/routes/api.php) increase the [assignment and feedback API](paul/openapi.yaml) from 24 to 27 operations in the [combined preview](paul/openapi-pr27.yaml). The following routes require an active portal token and are absent from the `3225546` baseline.
 
 | Method and path relative to /api/v1 | Behaviour |
 | --- | --- |
