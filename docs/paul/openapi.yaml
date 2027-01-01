@@ -3,7 +3,7 @@ info:
   title: CampusCare database and issue API
   version: 1.0.0
   description: >-
-    Group API including the work through PR #19. Send Accept: application/json. Authorize with the raw
+    Shared API at develop 3225546. See openapi-pr27.yaml for the three proposed notification operations. Send Accept: application/json. Authorize with the raw
     Sanctum token returned by login. Only the signed attachment URL includes its own /api/v1 prefix. See
     api.md for scope and testing.md for the executable collection.
 servers:
