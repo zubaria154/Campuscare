@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: CampusCare API
-  version: 0.2.0
+  version: 0.3.0
   description: 'Integration contract for PRs #8, #11, #12 and #13. Week 3 adds workflow and comments. Week 4 extends
     search and analytics. Portal operations require an active account.'
 servers:
@@ -9,6 +9,76 @@ servers:
 security:
 - bearerAuth: []
 paths:
+  /notifications:
+    get:
+      summary: List the signed-in user's inbox
+      parameters:
+      - name: page
+        in: query
+        schema: {type: integer, minimum: 1, maximum: 1000000}
+      responses:
+        '200':
+          description: Newest first with an unread count across pages
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  unread_count: {type: integer}
+                  has_more: {type: boolean}
+                  data:
+                    type: array
+                    maxItems: 20
+                    items:
+                      type: object
+                      properties:
+                        id: {type: string, format: uuid}
+                        type: {type: string}
+                        data: {type: object}
+                        created_at: {type: string, format: date-time}
+                        read_at: {type: string, format: date-time, nullable: true}
+        '401': {description: Sign in required}
+        '403': {description: Active portal session required}
+        '422': {description: Invalid page}
+  /notifications/{id}/read:
+    patch:
+      summary: Mark a personal notification as read
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+      responses:
+        '204': {description: Read}
+        '401': {description: Sign in required}
+        '403': {description: Active portal session required}
+        '404': {description: No matching personal notification}
+  /broadcasting/auth:
+    post:
+      summary: Authorize the current user's private Echo channel
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [socket_id, channel_name]
+              properties:
+                socket_id: {type: string, example: '123.456'}
+                channel_name: {type: string, example: private-users.1}
+      responses:
+        '200':
+          description: Pusher authorization
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  auth: {type: string}
+        '401': {description: Sign in required}
+        '403': {description: Unauthorized channel}
+        '422': {description: Invalid input}
+        '503': {description: Broadcasting disabled}
   /health:
     get:
       summary: Check the API
@@ -396,7 +466,13 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Issue'
+                allOf:
+                  - $ref: '#/components/schemas/Issue'
+                  - type: object
+                    required: [review]
+                    properties:
+                      review:
+                        $ref: '#/components/schemas/OptionalIssueReview'
         '401':
           $ref: '#/components/responses/Error401'
         '403':
@@ -505,6 +581,53 @@ paths:
               $ref: '#/components/schemas/Transition'
       description: Follow submitted → acknowledged → assigned → in_progress → resolved → closed. Assign active staff
         in the selected department. Staff must belong to that department.
+  /issues/{issue}/feedback:
+    post:
+      tags: [Feedback]
+      operationId: submitIssueFeedback
+      summary: Rate a resolved or closed report once
+      description: >-
+        Only the active student who reported the issue can submit feedback. Use a JSON integer
+        for rating and omit identity fields. A duplicate or an unfinished issue returns 409.
+      parameters:
+        - name: issue
+          in: path
+          required: true
+          schema: {type: integer, minimum: 1}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [rating]
+              properties:
+                rating: {type: integer, minimum: 1, maximum: 5}
+                comment: {type: string, nullable: true, maxLength: 1000}
+            example: {rating: 5, comment: The light works again.}
+      responses:
+        '201':
+          description: Saved feedback with no account details.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    $ref: '#/components/schemas/IssueReview'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
   /issues/{issue}/history:
     parameters:
     - name: issue
@@ -862,6 +985,22 @@ components:
       type: http
       scheme: bearer
   schemas:
+    IssueReview:
+      type: object
+      required: [rating, comment]
+      additionalProperties: false
+      properties:
+        rating: {type: integer, minimum: 1, maximum: 5}
+        comment: {type: string, nullable: true, maxLength: 1000}
+    OptionalIssueReview:
+      description: Null until the reporter rates the issue.
+      type: object
+      nullable: true
+      required: [rating, comment]
+      additionalProperties: false
+      properties:
+        rating: {type: integer, minimum: 1, maximum: 5}
+        comment: {type: string, nullable: true, maxLength: 1000}
     Error:
       type: object
       properties:

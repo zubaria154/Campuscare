@@ -3,6 +3,7 @@ import { nextTick, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import AppHeader from './components/AppHeader.vue'
 import BaseButton from './components/BaseButton.vue'
+import { useInboxUpdates } from './composables/useInboxUpdates'
 import { useSessionStore } from './stores/session'
 
 const session = useSessionStore()
@@ -10,6 +11,7 @@ const router = useRouter()
 const main = ref(null)
 const ready = ref(false)
 const loadFailed = ref(false)
+useInboxUpdates()
 const reload = () => window.location.reload()
 
 router.isReady().then(

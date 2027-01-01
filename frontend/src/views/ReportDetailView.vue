@@ -7,8 +7,10 @@ import BaseButton from '../components/BaseButton.vue'
 import CommentThread from '../components/CommentThread.vue'
 import IssuePhoto from '../components/IssuePhoto.vue'
 import PageHeader from '../components/PageHeader.vue'
+import ResolutionRating from '../components/ResolutionRating.vue'
 import StatusBadge from '../components/StatusBadge.vue'
 import { useComments } from '../composables/useComments'
+import { useInboxChange } from '../composables/useInboxChange'
 import { useCategoryStore } from '../stores/categories'
 import { useSessionStore } from '../stores/session'
 import { buildTimeline, formatTime, issueCode, placeOf, priorityLabel } from '../utils/issues'
@@ -43,6 +45,28 @@ async function load() {
   }
 }
 load()
+
+/** Updates the page in the background, without clearing what someone is typing. */
+async function refresh() {
+  if (!issue.value) return
+  try {
+    const { data } = await api.get(`/issues/${id}`)
+    // Photos never change, but each reply signs new links. Keep the old ones to avoid a reload.
+    issue.value = { ...data, attachments: issue.value.attachments }
+    comments.load({ quiet: true })
+  } catch {
+    // Keep showing the last version. The next change tries again.
+  }
+}
+useInboxChange(refresh, id)
+
+// Null means the report has no rating yet. Without the ratings API the field is missing.
+const canRate = computed(
+  () =>
+    role === 'student' &&
+    issue.value.review === null &&
+    ['resolved', 'closed'].includes(issue.value.status),
+)
 </script>
 
 <template>
@@ -71,15 +95,24 @@ load()
     />
     <!-- On a phone the comments come last, below the timeline. -->
     <div class="grid items-start gap-5 lg:grid-cols-[2fr_1fr] lg:grid-rows-[auto_1fr]">
-      <section class="panel" aria-label="Details">
-        <p class="flex flex-wrap items-center gap-3 text-sm text-muted">
-          <StatusBadge class="text-ink" :status="issue.status" />{{ summary }}
-        </p>
-        <p class="mt-4 max-w-prose whitespace-pre-line wrap-anywhere">{{ issue.description }}</p>
-        <div v-if="issue.attachments?.length" class="mt-5 space-y-3">
-          <IssuePhoto v-for="file in issue.attachments" :key="file.id" :url="file.url" />
-        </div>
-      </section>
+      <div class="space-y-5">
+        <section class="panel" aria-label="Details">
+          <p class="flex flex-wrap items-center gap-3 text-sm text-muted">
+            <StatusBadge class="text-ink" :status="issue.status" />{{ summary }}
+          </p>
+          <p class="mt-4 max-w-prose whitespace-pre-line wrap-anywhere">{{ issue.description }}</p>
+          <div v-if="issue.attachments?.length" class="mt-5 space-y-3">
+            <IssuePhoto v-for="file in issue.attachments" :key="file.id" :url="file.url" />
+          </div>
+        </section>
+        <ResolutionRating
+          v-if="issue.review || canRate"
+          :issue-id="id"
+          :review="issue.review"
+          @rated="issue.review = $event"
+          @stale="refresh"
+        />
+      </div>
       <div class="space-y-5 lg:col-start-2 lg:row-span-2 lg:row-start-1">
         <section class="panel">
           <h2 class="text-lg font-bold">Status timeline</h2>
@@ -114,7 +147,7 @@ load()
           <p class="text-sm font-medium text-danger">
             Comments could not be loaded. {{ loadError }}
           </p>
-          <BaseButton class="mt-3" outline @click="comments.load">Try again</BaseButton>
+          <BaseButton class="mt-3" outline @click="comments.load()">Try again</BaseButton>
         </div>
         <p v-else-if="!loaded" role="status" class="mt-4 text-sm text-muted">Loading comments…</p>
         <CommentThread v-else :threads="publicThreads" :post="comments.post" />

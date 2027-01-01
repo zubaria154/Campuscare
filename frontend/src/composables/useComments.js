@@ -17,8 +17,9 @@ export function useComments(issueId) {
     items.value = [...byId.values()]
   }
 
-  async function load() {
-    loadError.value = ''
+  /** With quiet, a failed background refresh leaves the comments and any typed reply in place. */
+  async function load({ quiet = false } = {}) {
+    if (!quiet) loadError.value = ''
     try {
       // The oldest comments come first, so read every page to include the latest ones.
       let page = 1
@@ -30,7 +31,7 @@ export function useComments(issueId) {
       } while (page++ < last)
       loaded.value = true
     } catch (error) {
-      loadError.value = readError(error).message
+      if (!quiet) loadError.value = readError(error).message
     }
   }
 

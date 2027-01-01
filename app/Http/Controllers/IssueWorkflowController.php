@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Events\IssueChanged;
 use App\Enums\IssueStatus;
 use App\Http\Resources\IssueHistoryResource;
 use App\Http\Resources\IssueResource;
@@ -69,6 +70,7 @@ class IssueWorkflowController
                 ]),
             ]);
 
+            event(new IssueChanged($current, 'issue.status'));
             return response()->json(new IssueResource($current->load([
                 'history' => fn ($query) => $query->orderBy('id'),
             ])));

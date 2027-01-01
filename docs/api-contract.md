@@ -64,6 +64,14 @@ A successful change returns 200 with history. An authorised but out-of-order ste
 
 **GET /issues/{issue}/comments** returns visible comments oldest first, 20 per page. **POST /issues/{issue}/comments** takes `body` (1–3,000 characters), optional `parent_id` and optional `is_internal` (default false). Returns 201 with the new comment. Replies must match the parent issue and visibility. Only assigned staff and admins can read or add internal notes.
 
+## Feedback and ratings
+
+The original student reporter can **POST /issues/{issue}/feedback** once after resolution or closure.
+Send a JSON integer `rating` from 1 to 5 and an optional `comment` of up to 1,000 characters.
+The API returns 201 with `{"data":{"rating":5,"comment":null}}` when a five-star rating has no comment.
+Authorized issue detail reads include `review` as the saved object or null. Lists omit reviews.
+See [submission, errors and UI integration](paul/api.md#feedback-and-ratings).
+
 ## Analytics (Week 4)
 
 - **GET /dashboard** serves admins and staff. Staff results are limited to assigned work. Use `statuses` for the six individual counts.
@@ -73,3 +81,14 @@ A successful change returns 200 with history. An authorised but out-of-order ste
 ## Errors
 
 Use 401 for missing or invalid credentials, 403 for denied access or invalid signatures, 404 for missing resources, 409 for conflicting state, 422 for validation errors and 429 for throttling. Validation responses may include an `errors` object keyed by field. Registration and login share a limit of 10 attempts per minute per IP. The portal limit is 60 requests per minute per user or IP.
+
+## Personal inbox and optional real-time delivery
+
+Active portal sessions use the same bearer token and rate limits as the issue API.
+
+- **GET /notifications?page=1** returns up to 20 newest personal records in `data`, a full `unread_count` and `has_more`. Each item contains a UUID, type, creation/read times and a historical issue ID and status. Always fetch the current issue under its own policy. A deleted issue can return 404.
+- **PATCH /notifications/{id}/read** returns 204 even if already read. A missing or foreign UUID returns 404.
+- **POST /broadcasting/auth** accepts `socket_id` and `channel_name` for the current user's `private-users.{id}` only. The service returns 503 when broadcasting is off. The persistent inbox still works.
+- **GET /issues** also accepts `status_group=active` (exclusive with status), days (0, 7, 30 or 90) and department_id.
+
+See [real-time setup and release checks](realtime.md).

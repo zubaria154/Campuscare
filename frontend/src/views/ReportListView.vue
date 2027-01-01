@@ -6,6 +6,7 @@ import { readError } from '../api/errors'
 import BaseButton from '../components/BaseButton.vue'
 import PageHeader from '../components/PageHeader.vue'
 import StatusBadge from '../components/StatusBadge.vue'
+import { useInboxChange } from '../composables/useInboxChange'
 import { useSessionStore } from '../stores/session'
 import { issueCode, priorityLabel } from '../utils/issues'
 
@@ -24,20 +25,22 @@ const busy = ref(false)
 const page = computed(() => Math.max(1, Number.parseInt(route.query.page, 10) || 1))
 let latest = 0
 
-async function load() {
+async function load({ quiet = false } = {}) {
   const turn = ++latest
   busy.value = true
-  message.value = ''
+  if (!quiet) message.value = ''
   try {
     const { data } = await api.get('/issues', { params: { page: page.value } })
     if (turn === latest) result.value = data
   } catch (error) {
-    if (turn === latest) message.value = readError(error).message
+    if (turn === latest && !quiet) message.value = readError(error).message
   } finally {
     if (turn === latest) busy.value = false
   }
 }
-watch(page, load, { immediate: true })
+watch(page, () => load(), { immediate: true })
+// A new notification means that a report changed.
+useInboxChange(() => load({ quiet: true }))
 
 const pageLink = (number) => ({ name: 'reports', query: number > 1 ? { page: number } : {} })
 const detailLink = (issue) => ({ name: 'report', params: { id: issue.id } })
@@ -52,7 +55,7 @@ const detailLink = (issue) => ({ name: 'report', params: { id: issue.id } })
 
   <div v-if="message" class="panel" role="alert">
     <p class="font-medium text-danger">{{ message }}</p>
-    <BaseButton class="mt-4" outline @click="load">Try again</BaseButton>
+    <BaseButton class="mt-4" outline @click="load()">Try again</BaseButton>
   </div>
   <p v-else-if="!result" role="status" class="text-muted">Loading reports…</p>
   <div v-else-if="!result.data.length" class="panel">
