@@ -24,8 +24,14 @@ const result = ref(null)
 const message = ref('')
 const busy = ref(false)
 const search = ref('')
+
 const statusFilter = ref('all')
 const categoryFilter = ref('')
+function resetFilters() {
+  statusFilter.value = 'all'
+  categoryFilter.value = ''
+  search.value = ''
+}
 const sidebarOpen = ref(false)
 const isDark = ref(document.documentElement.dataset.theme === 'dark')
 
@@ -193,16 +199,7 @@ function signOut() {
             <span class="cc-rail-label">Submit Issue</span>
           </RouterLink>
 
-          <button
-            type="button"
-            class="cc-rail-item"
-            title="Reset Filters"
-            @click="
-              statusFilter = 'all'
-              categoryFilter = ''
-              search = ''
-            "
-          >
+          <button type="button" class="cc-rail-item" title="Reset Filters" @click="resetFilters">
             <span class="cc-rail-icon" aria-hidden="true">
               <svg
                 viewBox="0 0 24 24"
