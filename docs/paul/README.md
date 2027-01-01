@@ -16,7 +16,22 @@ With [Tang’s #27](https://github.com/zubaria154/Campuscare/pull/27), the [noti
 
 ## Verification
 
-Follow [the test guide](testing.md#feedback-verification) for both builds. It includes the expected operation counts, the MySQL 8.4 recovery drill and the Postman and Swagger checks.
+[GitHub Actions run 53072680916](https://github.com/zubaria154/Campuscare/actions/runs/53072680916) passed all four jobs on [9910c91](https://github.com/zubaria154/Campuscare/commit/9910c912624e29f3bcb0aaddd18b2641c91cf182). The first build combines [#29 at 6c6f4d0](https://github.com/zubaria154/Campuscare/commit/6c6f4d00b21bc185c4a22724fa8d9997bf257c05) and [#30 at f7ac9e4](https://github.com/zubaria154/Campuscare/commit/f7ac9e4d64e34b4769fa30f398191dfd85397f63) with the corrected documentation and verification scripts. The second adds [#27 at ffe2bc8](https://github.com/zubaria154/Campuscare/commit/ffe2bc8ea7a7b64070bf118b90e94b407708c2a8) in a temporary checkout. The jobs compared both Swagger files, the Postman collection and the test scripts byte for byte against the committed files before testing.
+
+| Check | Feedback build | Combined with #27 |
+| --- | --- | --- |
+| PHPUnit on MySQL 8.4.13 | [89 tests, 830 assertions](https://github.com/zubaria154/Campuscare/actions/runs/53072680916/job/164343624229) | [93 tests, 864 assertions](https://github.com/zubaria154/Campuscare/actions/runs/53072680916/job/164343623942) |
+| Postman via Newman 6.2.3 | [66 requests, 113 assertions](https://github.com/zubaria154/Campuscare/actions/runs/53072680916/job/164343624122) | [76 requests, 126 assertions](https://github.com/zubaria154/Campuscare/actions/runs/53072680916/job/164343624282) |
+| OpenAPI 3.0.3 and Laravel | 23 of 23 operations matched and succeeded | 26 of 26 operations matched and succeeded |
+| Swagger UI in Chrome 158 | 23 operations rendered, 4 requests | 26 operations rendered, 5 requests |
+| Responses validated | 64 JSON, 1 PNG, 1 empty | 72 JSON, 1 PNG, 3 empty |
+| Recovery | All 14 tables and the private photo matched | All 14 tables and the private photo matched |
+
+Both runs used Laravel 12.78.0 and PHP 8.3.6. Chrome submitted a guest rating and received the expected JSON 401. Newman verified an authorized submission, the duplicate conflict and the unchanged review. Both databases retained one rating for the test report after a retry and soft deletion.
+
+The combined run checked inbox records and private channel authorization with local signing and a null queue. Live WebSocket delivery needs a separate staging test. In a separate SQLite regression check, restoring the old preview in a disposable copy correctly failed on the missing feedback path.
+
+Use [the test guide](testing.md#feedback-verification) to reproduce the checks after removal of the temporary branch workflow.
 
 ## Earlier evidence
 
