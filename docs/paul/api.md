@@ -89,6 +89,41 @@ An admin moves a submitted issue to `acknowledged`, then to `assigned`. The assi
 
 Use the matching staff profile's `department_id` and `id`. Any reader may post a public comment. Only staff with access and admins can set `is_internal: true`. A reply's `parent_id` must refer to a comment on the same issue with the same visibility. Hidden notes do not count toward student pagination totals.
 
+## Feedback and ratings
+
+This branch adds one operation to the shared API, bringing the total to 23 operations on 18 paths.
+The database already enforces a unique issue and reviewer pair. No migration is needed.
+Only the active student reporter can rate their own `resolved` or `closed` issue, once.
+A review does not change the issue status or create a history entry.
+
+Use the existing Vue client with its session interceptor. The detail response is a flat object.
+Show the form only to the reporter on a finished issue with `review === null`.
+Send a JSON integer from 1 to 5. Omit the comment or send null when there is no text.
+The maximum length is 1,000 characters. Do not send user or issue IDs in the body.
+
+```js
+const path = `/issues/${issue.value.id}`
+const response = await api.post(`${path}/feedback`, { rating: 5, comment: 'The light works again.' })
+issue.value.review = response.data.data
+```
+
+A successful POST returns 201. A subsequent GET on the issue returns the same rating and comment
+in `review` for the reporter, assigned staff and admins. Lists omit the review. The dashboard
+recalculates `rating_count` and `rating` within its existing scope and excludes deleted issues.
+
+| Response | Client action |
+| --- | --- |
+| 401 | Sign in again. |
+| 403 | Hide the form for other accounts. |
+| 404 | Return to the issue list because the issue is unavailable. |
+| 409 | Reload the issue. Show the saved review if present, otherwise wait for resolution. |
+| 422 | Show the field errors from `readError(error).fields`. |
+| 429 | Wait before trying again. |
+
+When [Tang’s notification module](https://github.com/zubaria154/Campuscare/pull/27) is present,
+a successful save emits `issue.feedback`. The inbox receives the issue ID and status only.
+Refetch the authorized detail on refresh. Duplicates generate no additional notifications.
+
 ## Filters, dashboard and SLA
 
 | Method and path | Scope and response |
