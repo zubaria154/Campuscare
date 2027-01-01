@@ -873,6 +873,53 @@ paths:
           $ref: '#/components/responses/ValidationError'
         '429':
           $ref: '#/components/responses/RateLimited'
+  /issues/{issue}/feedback:
+    post:
+      tags: [Feedback]
+      operationId: submitIssueFeedback
+      summary: Rate a resolved or closed report once
+      description: >-
+        Only the active student who reported the issue can submit feedback. Use a JSON integer
+        for rating and omit identity fields. A duplicate or an unfinished issue returns 409.
+      parameters:
+        - name: issue
+          in: path
+          required: true
+          schema: {type: integer, minimum: 1}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [rating]
+              properties:
+                rating: {type: integer, minimum: 1, maximum: 5}
+                comment: {type: string, nullable: true, maxLength: 1000}
+            example: {rating: 5, comment: The light works again.}
+      responses:
+        '201':
+          description: Saved feedback with no account details.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    $ref: '#/components/schemas/IssueReview'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '429':
+          $ref: '#/components/responses/RateLimited'
   /issues/{issue}/history:
     get:
       tags:
@@ -1041,6 +1088,22 @@ components:
           schema:
             $ref: '#/components/schemas/Error'
   schemas:
+    IssueReview:
+      type: object
+      required: [rating, comment]
+      additionalProperties: false
+      properties:
+        rating: {type: integer, minimum: 1, maximum: 5}
+        comment: {type: string, nullable: true, maxLength: 1000}
+    OptionalIssueReview:
+      description: Null until the reporter rates the issue.
+      type: object
+      nullable: true
+      required: [rating, comment]
+      additionalProperties: false
+      properties:
+        rating: {type: integer, minimum: 1, maximum: 5}
+        comment: {type: string, nullable: true, maxLength: 1000}
     Error:
       type: object
       required:
@@ -1811,7 +1874,10 @@ components:
           required:
             - attachments
             - history
+            - review
           properties:
+            review:
+              $ref: '#/components/schemas/OptionalIssueReview'
             attachments:
               type: array
               items:

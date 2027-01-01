@@ -2,6 +2,66 @@
 
 Use the disposable runner for repeatable evidence. To explore the endpoints yourself, follow the [local installation guide](installation.md), then choose Postman or Swagger UI below. The demo contains only synthetic accounts and reports.
 
+## Feedback verification
+
+[Run 53070622948](https://github.com/zubaria154/Campuscare/actions/runs/53070622948) tested
+[8362094](https://github.com/zubaria154/Campuscare/commit/8362094434bfe2b7d8c9ac3e558d193b85ccd30a)
+on disposable MySQL 8.4.13 databases with PHP 8.3.6, Laravel 12.78.0, Newman 6.2.3 and Chrome 158.
+Use these counts for the [feedback API](api.md#feedback-and-ratings). They replace the pre-feedback
+counts in the original handoff instructions below. Run the entire collection in order.
+
+| Check | Feedback on develop `3225546` | Feedback with #27 `ffe2bc8` |
+| --- | --- | --- |
+| PHPUnit on MySQL | [89 tests, 830 assertions](https://github.com/zubaria154/Campuscare/actions/runs/53070622948/job/164337010248) | [93 tests, 864 assertions](https://github.com/zubaria154/Campuscare/actions/runs/53070622948/job/164337010344) |
+| Postman | [66 requests, 113 assertions](https://github.com/zubaria154/Campuscare/actions/runs/53070622948/job/164337010307) | [76 requests, 126 assertions](https://github.com/zubaria154/Campuscare/actions/runs/53070622948/job/164337009897) |
+| Successful operations checked against OpenAPI | 23 of 23 | 26 of 26 |
+| Swagger UI in Chrome | 23 rendered, 4 requests | 26 rendered, 5 requests |
+| Database recovery | All 14 tables and private photo matched | All 14 tables and private photo matched |
+
+Swagger UI submitted the example as a guest and received the expected JSON 401. Newman verified
+the reporter's 201, unchanged data after a duplicate 409, detail visibility and dashboard totals.
+The database check confirmed one review with the original author and comment. The separate Axios
+check used the existing frontend client against a disposable SQLite demo.
+
+### Reproduce the notification preview
+
+Use the commands in section 1 for the feedback branch alone. The preview used a temporary source
+tree with Tang’s [#27](https://github.com/zubaria154/Campuscare/pull/27) and the test tools from
+[Paul’s #29](https://github.com/zubaria154/Campuscare/pull/29). Neither PR is a runtime dependency.
+The preview specification from #29 predates feedback, so the test copy adds the feedback path
+reference. The notification tests cover private inbox rows and signing, without external WebSocket delivery.
+
+If #29 lands alongside this feature, keep the reporter-only rating rule in the ERD. The older
+snapshot says no submission endpoint exists. Include the feedback path in the combined preview as shown below.
+
+From a full clone with the three commits available, run the following in Bash. Only the temporary
+export receives the preview changes. Remove that directory after testing.
+
+```bash
+(
+  set -euo pipefail
+  preview=$(mktemp -d)
+  printf 'Testing in %s\n' "$preview"
+  feature=8362094434bfe2b7d8c9ac3e558d193b85ccd30a
+  app=$(git merge-tree --write-tree "$feature" ffe2bc8ea7a7b64070bf118b90e94b407708c2a8)
+  docs=$(git merge-tree --write-tree "$feature" 6c6f4d00b21bc185c4a22724fa8d9997bf257c05)
+  git archive "$app" | tar -x -C "$preview"
+  git archive "$docs" docs/paul | tar -x -C "$preview"
+  cd "$preview"
+  python3 - <<'PYTHON'
+from pathlib import Path
+spec = Path('docs/paul/openapi-pr27.yaml')
+anchor = '  /issues/{issue}/history:'
+entry = '  /issues/{issue}/feedback:\n    $ref: "./openapi.yaml#/paths/~1issues~1{issue}~1feedback"\n'
+spec.write_text(spec.read_text().replace(anchor, entry + anchor))
+PYTHON
+  composer install --no-interaction --prefer-dist
+  composer check-platform-reqs
+  bash scripts/test-week5.sh
+  CHECK_SWAGGER_UI=1 bash docs/paul/verify.sh
+)
+```
+
 ## 1. Run the checks on MySQL 8.4
 
 Use a **fresh checkout** without a local `.env` or cached configuration. Use Bash, PHP with PDO MySQL and SQLite, Composer 2, Node.js 22 with npm, curl, OpenSSL and Docker. For the browser check, install Google Chrome. Leave local port 8184 free. The tests download pinned direct test tools into temporary storage.

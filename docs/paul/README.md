@@ -10,6 +10,12 @@ The [group baseline](https://github.com/zubaria154/Campuscare/tree/322554685b273
 
 [Tang’s proposed #27](https://github.com/zubaria154/Campuscare/pull/27) adds a personal inbox, UUID-based read acknowledgement and private channel authorization. The [preview specification](openapi-pr27.yaml) references the shared operations and adds three more. It requires the same six migrations. This branch contains only the documentation and verification changes. To check the proposed backend, follow [the separate checkout instructions](testing.md#check-the-two-snapshots-independently).
 
+## Feedback update
+
+[Reporter ratings](api.md#feedback-and-ratings) add one operation to the original handoff.
+For this branch use the [feedback verification results](testing.md#feedback-verification).
+The figures below document the earlier runs.
+
 ## Verification
 
 All four jobs passed in [GitHub Actions run 53065382571](https://github.com/zubaria154/Campuscare/actions/runs/53065382571) using the handoff files from [4478be1](https://github.com/zubaria154/Campuscare/commit/4478be1ef80e750855a26b5aa74747b47d97f9cd). The jobs tested two pinned application snapshots on disposable MySQL 8.4.13 instances with Laravel 12.78.0 and PHP 8.3.6. The temporary workflow only ran on this branch. The commands in [testing.md](testing.md) reproduce the checks without that workflow.
