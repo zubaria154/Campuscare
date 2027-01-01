@@ -38,6 +38,7 @@ async function smoke() {
     const checks = [
       ['health', 200, body => body.status === 'ok'],
       ['departments', 200, body => body.length === 2 && body[0].name === 'Campus IT (Demo)'],
+      ['directory', 401, body => body.message === 'Unauthenticated.' && !('staff' in body)],
       ['issues', 401, body => Boolean(body.message)]
     ];
     if (realtime) {

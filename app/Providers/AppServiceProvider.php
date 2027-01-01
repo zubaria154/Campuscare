@@ -15,6 +15,7 @@ class AppServiceProvider extends ServiceProvider
         Gate::define('portal', fn (User $user) => $user->status === 'active'
             && $user->tokenCan('portal') && $user->tokenCan('role:'.$user->role)
             && $user->tokenCan('version:'.$user->session_version));
+        Gate::define('view-assignment-directory', fn (User $user) => $user->role === 'admin');
         Gate::define('approve-students', fn (User $user) => $user->role === 'admin' && $user->status === 'active');
         RateLimiter::for('portal-api', fn ($r) => Limit::perMinute(60)->by($r->user()?->id ?? $r->ip()));
         RateLimiter::for('credentials', fn ($r) => Limit::perMinute(10)->by($r->ip()));

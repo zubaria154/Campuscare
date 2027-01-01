@@ -46,6 +46,69 @@ paths:
         '429':
           $ref: '#/components/responses/Error429'
       security: []
+  /directory:
+    get:
+      tags: [Lookups]
+      operationId: getAssignmentDirectory
+      summary: List departments and eligible staff for assignment (admin only)
+      description: >-
+        Only active staff with a department are listed. The optional department filter
+        limits staff only. An existing department without staff returns an empty staff
+        array. All selectors are ordered by name, with staff ID breaking ties.
+      parameters:
+        - name: department_id
+          in: query
+          description: Existing department ID. Omit to load all teams.
+          schema: {type: integer, minimum: 1}
+      responses:
+        '200':
+          description: Private assignment options. Staff IDs are valid candidates for assigned_to.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [departments, staff, categories]
+                properties:
+                  departments:
+                    type: array
+                    items:
+                      type: object
+                      additionalProperties: false
+                      required: [id, name, slas_hours]
+                      properties:
+                        id: {type: integer, minimum: 1}
+                        name: {type: string}
+                        slas_hours: {type: integer, minimum: 0}
+                  staff:
+                    type: array
+                    items:
+                      type: object
+                      additionalProperties: false
+                      required: [id, name, department_id]
+                      properties:
+                        id: {type: integer, minimum: 1}
+                        name: {type: string}
+                        department_id: {type: integer, minimum: 1}
+                  categories:
+                    type: array
+                    items:
+                      type: object
+                      additionalProperties: false
+                      required: [id, name, default_priority, is_active]
+                      properties:
+                        id: {type: integer, minimum: 1}
+                        name: {type: string}
+                        default_priority: {type: string, enum: [low, medium, high]}
+                        is_active: {type: boolean}
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
   /categories:
     get:
       summary: List active categories

@@ -214,6 +214,34 @@
       ]
     },
     {
+      "name": "Pending token cannot list technicians",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/directory",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{pending}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 403\", () => pm.response.to.have.status(403));"
+            ]
+          }
+        }
+      ]
+    },
+    {
       "name": "Admin signs in",
       "request": {
         "method": "POST",
@@ -429,6 +457,188 @@
               "  pm.variables.set('staff', data.token);",
               "  pm.variables.set('staffId', data.user.id);",
               "  pm.variables.set('dept', data.user.department_id);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Guests cannot list technicians",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/directory",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 401\", () => pm.response.to.have.status(401));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Students cannot list technicians",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/directory",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{student}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 403\", () => pm.response.to.have.status(403));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Staff cannot list technicians",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/directory",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{staff}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 403\", () => pm.response.to.have.status(403));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject invalid department",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/directory?department_id=0",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{admin}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 422\", () => pm.response.to.have.status(422));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Admin loads all assignment options",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/directory",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{admin}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Only assignment fields are visible, with both seeded technicians\", () => {",
+              "  const data = pm.response.json();",
+              "  pm.expect(pm.response.headers.get('Cache-Control')).to.include('no-store');",
+              "  pm.expect(data.departments).to.have.lengthOf(2);",
+              "  pm.expect(data.staff.map(s => s.name)).to.eql(['Farah Lee', 'Ravi Wong']);",
+              "  data.staff.forEach(s => pm.expect(s).to.have.keys('id', 'name', 'department_id'));",
+              "  const team = data.departments.find(d => d.name === 'Campus IT (Demo)');",
+              "  pm.expect(team.slas_hours).to.eql(24);",
+              "  pm.variables.set('selectedDepartment', team.id);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Admin chooses a technician from Campus IT",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/directory?department_id={{selectedDepartment}}",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{admin}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Filter returns a technician in the selected department\", () => {",
+              "  const data = pm.response.json();",
+              "  pm.expect(data.departments).to.have.lengthOf(2);",
+              "  pm.expect(data.staff).to.have.lengthOf(1);",
+              "  pm.expect(data.staff[0].department_id).to.eql(pm.variables.get('selectedDepartment'));",
+              "  pm.expect(data.staff[0].id).to.eql(pm.variables.get('staffId'));",
+              "  pm.variables.set('selectedStaff', data.staff[0].id);",
               "});"
             ]
           }
@@ -1275,7 +1485,7 @@
         ],
         "body": {
           "mode": "raw",
-          "raw": "{\n  \"status\": \"assigned\",\n  \"assigned_to\": {{staffId}},\n  \"department_id\": {{dept}}\n}",
+          "raw": "{\n  \"status\": \"assigned\",\n  \"assigned_to\": {{selectedStaff}},\n  \"department_id\": {{selectedDepartment}}\n}",
           "options": {
             "raw": {
               "language": "json"
@@ -1293,6 +1503,9 @@
               "pm.test(\"Move to assigned\", () => {",
               "  const data = pm.response.json();",
               "  pm.expect(data.status).to.eql('assigned');",
+              "  pm.expect(data.assigned_to).to.eql(pm.variables.get('selectedStaff'));",
+              "  pm.expect(data.department_id).to.eql(pm.variables.get('selectedDepartment'));",
+              "  pm.expect(data.target_hours).to.eql(24);",
               "});"
             ]
           }

@@ -45,6 +45,10 @@ async function run() {
   const shared = Object.entries(team.paths).flatMap(([uri, item]) => Object.keys(item)
     .filter(method => item[method].responses).map(method => method.toUpperCase() + ' ' + uri));
   assert.deepEqual(shared.sort(), actual, 'Team OpenAPI and Laravel routes diverge');
+  const lookup = spec.paths['/directory'].get;
+  const teamLookup = team.paths['/directory'].get;
+  assert.deepEqual(teamLookup.parameters, lookup.parameters, 'Directory filters differ between specifications');
+  assert.deepEqual(teamLookup.responses['200'], lookup.responses['200'], 'Directory responses differ between specifications');
   console.log('Swagger Parser validated OpenAPI ' + spec.openapi + ' and matched ' + ops.length + ' Laravel operations.');
   fs.writeFileSync(path.join(dir, 'probe.png'), fixture, {flag:'wx'});
   const summary = await new Promise((resolve, reject) => {

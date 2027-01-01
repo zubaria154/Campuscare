@@ -3,7 +3,7 @@ info:
   title: CampusCare database and issue API with PR 27
   version: 1.1.0
   description: >-
-    This preview reuses all 23 shared operations including reporter feedback from PR 30
+    This preview reuses all 24 shared operations including the directory and feedback
     and adds three notification operations from PR 27 at ffe2bc8. Use an active Sanctum
     bearer token on protected routes.
 servers:
@@ -16,6 +16,8 @@ paths:
     $ref: './openapi.yaml#/paths/~1health'
   /departments:
     $ref: './openapi.yaml#/paths/~1departments'
+  /directory:
+    $ref: './openapi.yaml#/paths/~1directory'
   /categories:
     $ref: './openapi.yaml#/paths/~1categories'
   /auth/register:
