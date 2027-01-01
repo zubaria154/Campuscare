@@ -1,6 +1,7 @@
 import { createPinia } from 'pinia'
 import { createApp } from 'vue'
 import './assets/app.css'
+import './campus.css'
 import App from './App.vue'
 import { connectSession } from './api/client'
 import { buildRouter } from './router'
