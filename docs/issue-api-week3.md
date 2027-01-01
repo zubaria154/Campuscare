@@ -2,9 +2,9 @@
 
 Paul, Database and Backend Developer
 
-This branch extends [Tang’s PR #11](https://github.com/zubaria154/Campuscare/pull/11) at `300f0f2`, which includes [the Week 2 database](https://github.com/zubaria154/Campuscare/pull/8) at `cb9966e`. [Compare just the Week 3 changes](https://github.com/zubaria154/Campuscare/compare/300f0f21d3637a5506e736fd7fff3940dcecfa17...feature/issue-crud-api). No new migration is required.
+The [group API](api-contract.md) on [`develop` at `3225546`](https://github.com/zubaria154/Campuscare/tree/322554685b273e4a6e6f36f1afca88c5a5593720) includes the Week 3 workflow, history and comment endpoints from [PR #12](https://github.com/zubaria154/Campuscare/pull/12). [PR #28](https://github.com/zubaria154/Campuscare/pull/28) aligned the QA tests and contract with the six stored statuses and admin-only deletion. [PR #27](#proposed-notifications-in-pr-27) proposes three additional operations without a new migration.
 
-Use the group API at `/api/v1` with an active account, a Sanctum bearer token and `Accept: application/json`. Pending students must first get approval and sign in again. Existing report creation, list, detail, edit and admin deletion routes come from PR #11. Week 3 adds transitions, history and comments, and subscribes the reporter and assigned staff member to the issue.
+Use `/api/v1` with `Accept: application/json`. Sign in via `POST /auth/login` and send `Authorization: Bearer <token>` on protected requests. Pending students must get admin approval and sign in again. Students see their own reports, staff see their assignments and admins see all reports.
 
 ## Endpoints
 
@@ -15,7 +15,13 @@ Use the group API at `/api/v1` with an active account, a Sanctum bearer token an
 | `GET /issues/{issue}/comments?page=1` | Reporter, assigned staff or admin | 200, oldest first, 20 visible comments per page in `data` with `links` and `meta` |
 | `POST /issues/{issue}/comments` | Same readers, subject to the visibility rules below | 201, new comment at the response root |
 
-The existing `GET /issues/{issue}` response now includes `history`. Each entry has `id`, `old_status`, `new_status` and `created_at`. Only staff with access and admins receive `changed_by` and `note`. The separate history endpoint applies the same rules.
+The `GET /issues/{issue}` response includes `history`. Each entry has `id`, `old_status`, `new_status` and `created_at`. Only staff with access and admins receive `changed_by` and `note`. The separate history endpoint applies the same rules.
+
+## Creating and deleting reports
+
+Students create reports with `POST /issues`. Include a title, description, an active `category_id`, `location_building`, `location_floor` and `location_room`. Omitting `priority` uses the category default. The server sets the reporter, records `submitted` as the initial history entry and adds the reporter’s bookmark. A successful request returns HTTP 201.
+
+Only an admin may use `DELETE /issues/{issue}`, even before assignment. The server soft-deletes the report, writes an `issue.deleted` audit entry and returns HTTP 204. Student and staff attempts return 403. Later detail requests for the deleted report return 404.
 
 ## Editing report details
 
@@ -25,7 +31,7 @@ Each change writes one `issue.updated` entry to `audit_logs` in the same transac
 
 ## Status updates
 
-Send one step per request. The general issue edit route excludes workflow fields. A new report begins at `submitted`. The list filter `?status=open` is an alias for `submitted`.
+Send one step per request. The general issue edit route excludes workflow fields. A new report begins at `submitted`. The list filter `?status=open` matches only `submitted`. Use `?status_group=active` for all four unfinished states. The two filters are mutually exclusive. Send only stored statuses to the transition endpoint.
 
 | Current status | Requested status | Who can change it |
 | --- | --- | --- |
@@ -59,6 +65,20 @@ To reply, use a parent from the same issue and visibility group. This example as
 
 Students cannot see internal comments, their contents or their contribution to pagination totals. Author details include only ID, name and role.
 
+## Proposed notifications in PR #27
+
+In [PR #27](https://github.com/zubaria154/Campuscare/pull/27) at [`ffe2bc8`](https://github.com/zubaria154/Campuscare/commit/ffe2bc8ea7a7b64070bf118b90e94b407708c2a8), Tang’s [proposed routes](https://github.com/zubaria154/Campuscare/blob/ffe2bc8ea7a7b64070bf118b90e94b407708c2a8/routes/api.php) increase the API from 22 to 25 operations. The following routes require an active portal token and are absent from the `3225546` baseline.
+
+| Method and path relative to /api/v1 | Behaviour |
+| --- | --- |
+| `GET /notifications?page=1` | 200 with up to 20 personal items in `data`, the total `unread_count` and `has_more`. |
+| `PATCH /notifications/{id}/read` | Use the notification UUID from `data`. Returns 204 even on a repeat. An unknown UUID or one belonging to another user returns 404. |
+| `POST /broadcasting/auth` | Send `socket_id` and the caller’s own `channel_name`, e.g. `{"socket_id":"123.456","channel_name":"private-users.7"}` for user 7. Returns 200 with `auth` when Pusher is configured, 403 for another user’s channel or 503 when broadcasting is disabled. |
+
+Submission, status transitions and comments create [personal inbox rows](database-erd.md#notification-storage-proposed-in-pr-27). Staff-only notes never notify students. The stored status is a snapshot. Re-fetch the issue with the current user’s token before displaying it.
+
+With broadcasting enabled, the worker sends an `inbox.changed` refresh signal after commit. The [Echo integration](https://github.com/zubaria154/Campuscare/blob/ffe2bc8ea7a7b64070bf118b90e94b407708c2a8/docs/realtime.md) exposes `campuscare:inbox-changed` for pages to refresh their data. The inbox remains available with broadcasting disabled.
+
 ## Verification
 
 Install the locked dependencies in a local checkout and run the tests with a fresh application key. The default test bootstrap uses in-memory SQLite.
@@ -66,14 +86,12 @@ Install the locked dependencies in a local checkout and run the tests with a fre
 ```sh
 composer install
 export APP_KEY="base64:$(openssl rand -base64 32)"
-php artisan test --filter='IssueWorkflowTest|IssueCommentTest|IssueEditAuditTest'
+php artisan test --filter='IssueWorkflowTest|IssueCommentTest|IssueEditAuditTest|IssueTest|IssueActiveQueueTest'
 php artisan test
 ```
 
-The tests exercise normal use, access restrictions, invalid transitions, private notes, replies, pagination, soft deletion and transaction rollback after a simulated audit failure. SQLite does not exercise MySQL row locking. For a dedicated MySQL 8.4 run, follow the [isolated database instructions](database-week2.md#run-the-live-mysql-84-checks).
+The tests exercise normal use, access restrictions, invalid transitions, private notes, replies, pagination, soft deletion and transaction rollback after a simulated audit failure. SQLite does not exercise MySQL row locking. For a dedicated MySQL 8.4 run, follow the [isolated database instructions](database-week5.md#run-the-checks). See the [API test guide](paul/testing.md) for Postman and Swagger checks.
 
 Expect 401 without authentication, 403 without permission, 404 for missing or deleted issues or a hidden or unrelated parent, 409 for an out-of-order or repeated step, and 422 for invalid input.
 
-## Integration decisions
-
-The [shared API draft](api-contract.md) and [QA PR #10](https://github.com/zubaria154/Campuscare/pull/10) still expect `open` on creation and permit deletion by the reporting student. This branch preserves PR #11’s `submitted` response and admin-only deletion. Confirm those two decisions with the team before merging. Keep the four new endpoints behind the portal middleware when integrating the authentication branch.
+On a checkout that includes the proposed PR #27 code, run `php artisan test --filter=RealtimeTest` to check recipient isolation, repeated reads, transaction rollback and private channel authorisation. Those tests use a fake queue. Live delivery needs a separate check with a running worker and two authenticated browser sessions.

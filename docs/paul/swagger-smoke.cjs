@@ -13,13 +13,23 @@ async function smoke() {
     await page.goto(base);
     const operations = page.locator('div.opblock');
     await operations.first().waitFor();
-    assert.equal(await operations.count(), 22);
-    console.log('Swagger UI rendered 22 operations in Chrome ' + browser.version());
+    const realtime = process.env.CHECK_REALTIME === '1';
+    const count = realtime ? 25 : 22;
+    await operations.nth(count - 1).waitFor();
+    assert.equal(await operations.count(), count);
+    assert.equal(await page.locator('.errors-wrapper').count(), 0, 'Swagger UI reported errors');
+    console.log('Swagger UI rendered ' + count + ' operations in Chrome ' + browser.version());
     const checks = [
       ['health', 200, body => body.status === 'ok'],
       ['departments', 200, body => body.length === 2 && body[0].name === 'Campus IT (Demo)'],
       ['issues', 401, body => Boolean(body.message)]
     ];
+    if (realtime) {
+      checks.push(['notifications', 401, body => Boolean(body.message)]);
+      for (const name of ['markNotificationRead', 'authorizePrivateChannel']) {
+        await page.locator('.opblock[id$="-' + name + '"]').waitFor();
+      }
+    }
     for (const [route, status, valid] of checks) {
       const op = page.locator('.opblock-get').filter({
         has: page.locator('.opblock-summary-path[data-path="/' + route + '"]')
