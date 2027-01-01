@@ -41,6 +41,12 @@ export const routes = [
     meta: { title: 'Report details' },
   },
   {
+    path: '/notifications',
+    name: 'notifications',
+    component: () => import('../views/NotificationsView.vue'),
+    meta: { title: 'Notifications' },
+  },
+  {
     path: '/no-access',
     name: 'no-access',
     component: () => import('../views/NoAccessView.vue'),
