@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Events\IssueChanged;
 use App\Enums\IssueStatus;
 use App\Http\Requests\IssueRequest;
 use App\Http\Resources\IssueResource;
@@ -40,6 +41,7 @@ class IssueController
                         'file_type' => $file->getMimeType(), 'file_size' => $file->getSize(),
                     ]);
                 }
+                event(new IssueChanged($issue, 'issue.submitted'));
                 return $issue;
             });
         } catch (\Throwable $e) {

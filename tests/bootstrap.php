@@ -11,6 +11,7 @@ foreach ([
     'SESSION_DRIVER'=>'array',
     'CACHE_STORE'=>'array',
     'QUEUE_CONNECTION'=>'sync',
+    'BROADCAST_CONNECTION'=>'null',
 ] as $key=>$value) {
     $_SERVER[$key] = $_ENV[$key] = $value;
     putenv($key.'='.$value);

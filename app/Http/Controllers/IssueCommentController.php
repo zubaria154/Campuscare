@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Events\IssueChanged;
 use App\Http\Resources\IssueCommentResource;
 use App\Models\Issue;
 use Illuminate\Http\Request;
@@ -53,6 +54,7 @@ class IssueCommentController
                 'is_internal' => $internal,
                 'parent_id' => $parent?->id,
             ]);
+            event(new IssueChanged($current, 'issue.comment', $internal));
             $comment->setRelation('author', $actor)->setRelation('parent', $parent);
 
             return response()->json(new IssueCommentResource($comment), 201);
