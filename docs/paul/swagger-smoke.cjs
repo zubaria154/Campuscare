@@ -11,7 +11,22 @@ async function smoke() {
     await page.route('**/*', route => route.request().url().startsWith(base + '/')
       ? route.continue() : route.abort());
     await page.goto(base);
-    const operations = page.locator('div.opblock');
+    // Exercise the new write independently of the baseline and optional inbox reads.
+    const feedback = page.locator('.opblock-post[id$="-submitIssueFeedback"]');
+    await feedback.waitFor();
+    await feedback.locator('.opblock-summary-control').click();
+    await feedback.getByRole('button', {name: 'Try it out', exact: true}).click();
+    await feedback.locator('tr[data-param-name="issue"] input').fill('1');
+    const [guest] = await Promise.all([
+      page.waitForResponse(r => r.url() === base + '/api/v1/issues/1/feedback' && r.request().method() === 'POST'),
+      feedback.getByRole('button', {name: 'Execute', exact: true}).click()
+    ]);
+    assert.equal(guest.status(), 401);
+    assert.equal(guest.request().headers().accept, 'application/json');
+    assert.equal(guest.request().postDataJSON().rating, 5);
+    assert.ok((await guest.json()).message);
+    console.log('Swagger UI POST /issues/1/feedback returned 401 as a guest');
+    const operations = page.locator('div.opblock:not([id$="-submitIssueFeedback"])');
     await operations.first().waitFor();
     assert.equal(await operations.count(), 22);
     console.log('Swagger UI rendered 22 operations in Chrome ' + browser.version());
@@ -36,6 +51,7 @@ async function smoke() {
       assert.equal(response.status(), status);
       assert.ok(valid(await response.json()), route + ' returned unexpected data');
     }
+    console.log('Total Swagger UI operations including feedback: ' + await page.locator('div.opblock').count());
   } finally {
     await browser.close();
   }

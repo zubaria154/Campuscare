@@ -57,6 +57,7 @@ class IssueController
     {
         Gate::authorize('view', $issue);
         return response()->json(new IssueResource($issue->load([
+            'feedback' => fn ($query) => $query->where('user_id', $issue->reporter_id),
             'attachments', 'history' => fn ($query) => $query->orderBy('id'),
         ])));
     }

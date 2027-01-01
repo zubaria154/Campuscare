@@ -64,6 +64,14 @@ A successful change returns 200 with history. An authorised but out-of-order ste
 
 **GET /issues/{issue}/comments** returns visible comments oldest first, 20 per page. **POST /issues/{issue}/comments** takes `body` (1–3,000 characters), optional `parent_id` and optional `is_internal` (default false). Returns 201 with the new comment. Replies must match the parent issue and visibility. Only assigned staff and admins can read or add internal notes.
 
+## Feedback and ratings
+
+The original student reporter can **POST /issues/{issue}/feedback** once after resolution or closure.
+Send a JSON integer `rating` from 1 to 5 and an optional `comment` of up to 1,000 characters.
+The API returns 201 with `{"data":{"rating":5,"comment":null}}` when a five-star rating has no comment.
+Authorized issue detail reads include `review` as the saved object or null. Lists omit reviews.
+See [submission, errors and UI integration](paul/api.md#feedback-and-ratings).
+
 ## Analytics (Week 4)
 
 - **GET /dashboard** serves admins and staff. Staff results are limited to assigned work. Use `statuses` for the six individual counts.
