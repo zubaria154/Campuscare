@@ -54,20 +54,28 @@
       rgba(12, 20, 32, 0.25) 55%,
       rgba(12, 20, 32, 0.12) 100%
     );
-  background-size: 250% 100%, 100% 100%;
+  background-size:
+    250% 100%,
+    100% 100%;
   animation: cc-light-sweep 9s ease-in-out infinite;
   pointer-events: none;
 }
 
 @keyframes cc-light-sweep {
   0% {
-    background-position: 150% 0, 0 0;
+    background-position:
+      150% 0,
+      0 0;
   }
   50% {
-    background-position: -50% 0, 0 0;
+    background-position:
+      -50% 0,
+      0 0;
   }
   100% {
-    background-position: 150% 0, 0 0;
+    background-position:
+      150% 0,
+      0 0;
   }
 }
 
@@ -244,7 +252,9 @@
   font-weight: 600;
   color: #64748b;
   cursor: pointer;
-  transition: color 0.15s ease, border-color 0.15s ease;
+  transition:
+    color 0.15s ease,
+    border-color 0.15s ease;
 }
 
 .cc-tab.active {
@@ -271,7 +281,9 @@
   border-radius: 8px;
   font-size: 0.92rem;
   color: #0f172a;
-  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
 }
 
 .cc-input:focus {
@@ -307,7 +319,9 @@
   font-size: 0.92rem;
   font-weight: 600;
   cursor: pointer;
-  transition: background 0.15s ease, transform 0.1s ease;
+  transition:
+    background 0.15s ease,
+    transform 0.1s ease;
 }
 
 .cc-btn-primary:hover:not(:disabled) {
@@ -430,7 +444,10 @@
   text-decoration: none;
   text-align: left;
   cursor: pointer;
-  transition: background 0.16s ease, color 0.16s ease, border-color 0.16s ease,
+  transition:
+    background 0.16s ease,
+    color 0.16s ease,
+    border-color 0.16s ease,
     transform 0.12s ease;
 }
 
@@ -439,7 +456,9 @@
   height: 19px;
   flex-shrink: 0;
   opacity: 0.85;
-  transition: opacity 0.16s ease, color 0.16s ease;
+  transition:
+    opacity 0.16s ease,
+    color 0.16s ease;
 }
 
 .workspace__link:hover {
@@ -459,11 +478,7 @@
 .workspace__link.selected {
   color: #f8fafc;
   font-weight: 600;
-  background: linear-gradient(
-    90deg,
-    rgba(198, 167, 94, 0.22) 0%,
-    rgba(198, 167, 94, 0.06) 100%
-  );
+  background: linear-gradient(90deg, rgba(198, 167, 94, 0.22) 0%, rgba(198, 167, 94, 0.06) 100%);
   border-color: rgba(198, 167, 94, 0.42);
   box-shadow: inset 3px 0 0 #c6a75e;
 }

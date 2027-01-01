@@ -59,11 +59,7 @@ async function submit() {
                 stroke-linecap="round"
                 stroke-linejoin="round"
               />
-              <path
-                d="M9.5 12.2l1.8 1.8 3.6-4"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-              />
+              <path d="M9.5 12.2l1.8 1.8 3.6-4" stroke-linecap="round" stroke-linejoin="round" />
             </svg>
           </div>
           <div>
@@ -237,11 +233,7 @@ async function submit() {
   width: 100%;
   max-width: 440px;
   justify-self: end;
-  background: linear-gradient(
-    180deg,
-    rgba(246, 248, 250, 0.93) 0%,
-    rgba(241, 242, 237, 0.91) 100%
-  );
+  background: linear-gradient(180deg, rgba(246, 248, 250, 0.93) 0%, rgba(241, 242, 237, 0.91) 100%);
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
   border: 1px solid rgba(255, 255, 255, 0.65);
@@ -321,7 +313,10 @@ async function submit() {
   font-weight: 600;
   color: #6b7280;
   cursor: pointer;
-  transition: background-color 0.18s ease, color 0.18s ease, box-shadow 0.18s ease;
+  transition:
+    background-color 0.18s ease,
+    color 0.18s ease,
+    box-shadow 0.18s ease;
 }
 
 .cc-tab.is-active {
@@ -367,7 +362,9 @@ async function submit() {
   color: #111827;
   font-size: 0.88rem;
   box-sizing: border-box;
-  transition: border-color 0.18s ease, box-shadow 0.18s ease;
+  transition:
+    border-color 0.18s ease,
+    box-shadow 0.18s ease;
 }
 
 .cc-input::placeholder {
@@ -441,7 +438,9 @@ async function submit() {
   font-size: 0.9rem;
   font-weight: 600;
   cursor: pointer;
-  transition: background-color 0.18s ease, transform 0.18s ease;
+  transition:
+    background-color 0.18s ease,
+    transform 0.18s ease;
 }
 
 .cc-submit:hover:not(:disabled) {
@@ -464,7 +463,9 @@ async function submit() {
   font-size: 0.85rem;
   font-weight: 600;
   cursor: pointer;
-  transition: background-color 0.18s ease, border-color 0.18s ease;
+  transition:
+    background-color 0.18s ease,
+    border-color 0.18s ease;
 }
 
 .cc-sso:hover {
