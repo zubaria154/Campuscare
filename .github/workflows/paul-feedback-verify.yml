@@ -1,0 +1,57 @@
+name: Paul feedback verification
+on:
+  push:
+    branches: [feature/paul-feedback-ratings]
+permissions:
+  contents: read
+jobs:
+  verify:
+    name: ${{ matrix.version }} / ${{ matrix.suite }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        version: [develop, pr27]
+        suite: [mysql-recovery, postman-swagger]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          path: handoff
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Export feature and optional notification snapshots without changing any branches
+        working-directory: handoff
+        env:
+          VERSION: ${{ matrix.version }}
+        run: |
+          set -euo pipefail
+          mkdir ../snapshot
+          tree=HEAD
+          if [[ "$VERSION" == pr27 ]]; then
+            tree=$(git merge-tree --write-tree HEAD ffe2bc8ea7a7b64070bf118b90e94b407708c2a8)
+          fi
+          git archive "$tree" | tar -x -C ../snapshot
+          if [[ "$VERSION" == pr27 ]]; then
+            # Use the pinned #29 test clients only in this disposable preview.
+            docs=$(git merge-tree --write-tree HEAD 6c6f4d00b21bc185c4a22724fa8d9997bf257c05)
+            git archive "$docs" docs/paul | tar -x -C ../snapshot
+            cd ../snapshot
+            sed -i '/^  \/issues\/{issue}\/history:/i\  /issues/{issue}/feedback:\n    $ref: "./openapi.yaml#/paths/~1issues~1{issue}~1feedback"' docs/paul/openapi-pr27.yaml
+          fi
+      - name: Install locked PHP packages
+        working-directory: snapshot
+        run: |
+          composer install --no-interaction --prefer-dist --no-progress
+          composer check-platform-reqs
+      - name: MySQL 8.4 schema, upgrade, regression tests and restore
+        if: matrix.suite == 'mysql-recovery'
+        working-directory: snapshot
+        run: bash scripts/test-week5.sh
+      - name: MySQL 8.4, Newman, OpenAPI and Swagger UI in Chrome
+        if: matrix.suite == 'postman-swagger'
+        working-directory: snapshot
+        run: CHECK_SWAGGER_UI=1 bash docs/paul/verify.sh
