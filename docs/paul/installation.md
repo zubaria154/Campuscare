@@ -1,13 +1,13 @@
 # Install the CampusCare database and API
 
-Use this guide for a fresh local copy of Paul's Laravel backend. It includes the issue, comment and dashboard APIs through [PR #19](https://github.com/zubaria154/Campuscare/pull/19). The Vue client runs separately. Use [the API reference](api.md) for this branch. The original [architecture notes](../architecture.md) describe the earlier Docker scaffold on port 8080.
+This checkout includes the [assignment directory](api.md#assignment-directory), the [feedback API](api.md#feedback-and-ratings) and the [ERD](../database-erd.md). The Vue client runs separately. Use the [test guide](testing.md#reproduce-the-notification-preview) to check all 27 operations with Tang’s PR #27 in an isolated copy. The base build exposes 24 operations.
 
 ## 1. Prepare an isolated checkout
 
 Use a clean Bash session on macOS or Linux, with Git, PHP 8.2+ (PHP 8.3 or 8.4 recommended), Composer 2, MySQL 8.4 server and client, OpenSSL and curl. Enable PHP's PDO MySQL, mbstring, fileinfo and XML extensions. The default PHPUnit suite also needs PDO SQLite. This setup uses file sessions, file cache and a synchronous queue, so no Redis or worker is needed.
 
 ```bash
-git clone --branch docs/paul-database-api-handoff --single-branch \
+git clone --branch feature/paul-admin-staff-lookup \
   https://github.com/zubaria154/Campuscare.git CampusCare-handoff
 cd CampusCare-handoff
 umask 077

@@ -10,6 +10,7 @@ This describes the integration target. Check which PRs are included in your chec
 | --- | --- | --- |
 | GET /health | Public | 200, `{"status":"ok"}` |
 | GET /departments | Public | 200, array of IDs and names |
+| GET /directory | Active admin, optional `department_id` | 200, [departments, eligible staff and categories](paul/api.md#assignment-directory) |
 | POST /auth/register | Public. Send name, email, password (8 characters minimum, 72 bytes maximum), password_confirmation and optional department_id. The server assigns the student role. | 201, pending user and 30-minute profile token |
 | PATCH /users/{user}/approve | Active admin, pending student only | 200, active user. Registration tokens are revoked. |
 | POST /auth/login | Email, password and optional boolean remember. Requires an active account. | 200, user, token and expires_at. Lifetime is two hours or 30 days with remember enabled. |
@@ -63,6 +64,14 @@ A successful change returns 200 with history. An authorised but out-of-order ste
 ## Comments (Week 3)
 
 **GET /issues/{issue}/comments** returns visible comments oldest first, 20 per page. **POST /issues/{issue}/comments** takes `body` (1–3,000 characters), optional `parent_id` and optional `is_internal` (default false). Returns 201 with the new comment. Replies must match the parent issue and visibility. Only assigned staff and admins can read or add internal notes.
+
+## Feedback and ratings
+
+The original student reporter can **POST /issues/{issue}/feedback** once after resolution or closure.
+Send a JSON integer `rating` from 1 to 5 and an optional `comment` of up to 1,000 characters.
+The API returns 201 with `{"data":{"rating":5,"comment":null}}` when a five-star rating has no comment.
+Authorized issue detail reads include `review` as the saved object or null. Lists omit reviews.
+See [submission, errors and UI integration](paul/api.md#feedback-and-ratings).
 
 ## Analytics (Week 4)
 

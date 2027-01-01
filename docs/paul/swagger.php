@@ -21,6 +21,7 @@ if (!$dist || !is_file($dist.'/swagger-ui-bundle.js')) {
 $assets = [
     '/swagger-ui.css' => ['text/css', $dist.'/swagger-ui.css'],
     '/swagger-ui-bundle.js' => ['text/javascript', $dist.'/swagger-ui-bundle.js'],
+    '/openapi-pr27.yaml' => ['application/yaml', __DIR__.'/openapi-pr27.yaml'],
     '/openapi.yaml' => ['application/yaml', __DIR__.'/openapi.yaml'],
 ];
 if (isset($assets[$path])) {
@@ -48,7 +49,7 @@ if ($path !== '/') {
   <script>
     SwaggerUIBundle({
       dom_id: '#swagger-ui',
-      url: '/openapi.yaml',
+      url: '<?= is_file(__DIR__.'/../../app/Http/Controllers/NotificationController.php') ? '/openapi-pr27.yaml' : '/openapi.yaml' ?>',
       validatorUrl: null,
       persistAuthorization: false,
       requestInterceptor(request) {

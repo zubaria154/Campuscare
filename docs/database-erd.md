@@ -2,14 +2,13 @@
 
 **Week 1 · Paul, DB & Backend Dev · MySQL 8.4 (InnoDB)**
 
-Both versions use **12 application tables, 100 columns and 18 foreign keys**. The two Laravel and Sanctum tables bring the installed total to **14 tables**. The diagrams cover the application tables. PR #23 adds three indexes without changing any table, column or relationship.
+The [six migrations](../database/migrations) on [`develop` at `3225546`](https://github.com/zubaria154/Campuscare/tree/322554685b273e4a6e6f36f1afca88c5a5593720) define **12 application tables, 100 application columns and 18 foreign keys**. Laravel’s migration ledger and Sanctum’s token table bring the installed total to **14 tables**. The diagrams cover the 12 application tables.
 
-| Schema reference | Migrations | Explicit secondary indexes |
-| --- | --- | --- |
-| [Team `develop` at `050e703`](https://github.com/zubaria154/Campuscare/tree/050e703929498b1557607138cd7b83f26666e2b0/database/migrations) after [PR #22](https://github.com/zubaria154/Campuscare/pull/22) | 000001–000004 | 14 |
-| [PR #23 at `8688b32`](https://github.com/zubaria154/Campuscare/tree/8688b3249940dcad9506e3b868d326b38e8529f2/database/migrations) | The same four migrations plus 000005 and 000006 | 17 |
+The schema defines **17 explicit secondary indexes** on MySQL including unique keys and Sanctum indexes. This count excludes primary keys and any supporting indexes InnoDB creates automatically for foreign keys. Migrations 000005 and 000006 already provide the search and queue indexes.
 
-The original design follows [Tang’s four migrations](https://github.com/westhappy/CampusCare/tree/d8dae5eb9b30ab7c7db62ec1d7c511394bf3a8a3/database/migrations). The two team snapshots above identify the versions compared here. Index counts include unique keys and Sanctum indexes. They exclude primary keys and any supporting indexes InnoDB creates automatically for foreign keys.
+[Tang’s proposed PR #27](https://github.com/zubaria154/Campuscare/pull/27) at `ffe2bc8` uses the same schema. Its three new operations use the existing notification table and Sanctum credentials. See [the proposed inbox contract](issue-api-week3.md#proposed-notifications-in-pr-27).
+
+[PR #30](https://github.com/zubaria154/Campuscare/pull/30) adds [reporter feedback](issue-api-week3.md#reporter-feedback) using the existing `feedback` table. This updates the API behaviour described in [PR #29](https://github.com/zubaria154/Campuscare/pull/29). Neither feedback nor the notification preview requires a migration.
 
 ## Entity relationships
 
@@ -183,21 +182,30 @@ erDiagram
 
 ## How the application uses the schema
 
-| Area | Rules shared by both versions |
+| Area | Behaviour with reporter feedback enabled |
 | --- | --- |
-| Accounts | Roles are `student`, `staff` and `admin`. Account states are `pending`, `active` and `disabled`. Registration creates a pending student. An approved student can sign in and set a department. Disabling a student or changing a role increments `users.session_version` to invalidate earlier sessions. |
-| Reports | A student submits an active category, priority and three location fields (`location_building`, `location_floor`, `location_room`). Priority is required even though `categories.default_priority` defaults to `medium`. Both priority fields accept `high`, `medium` and `low`. The server sets the reporter and initial status. |
+| Accounts | Roles are `student`, `staff` and `admin`. Account states are `pending`, `active` and `disabled`. Registration creates a pending student with an optional department. Admin approval activates the student and revokes their registration tokens. |
+| Reports | Students supply a title, description, active category and three location fields (`location_building`, `location_floor`, `location_room`). The [controller](../app/Http/Controllers/IssueController.php) sets the reporter, starts the issue at `submitted` and fills any omitted priority from `categories.default_priority`. Every stored issue has a priority. Priorities are `high`, `medium` and `low`. |
 | Status history | The controller enforces `submitted` → `acknowledged` → `assigned` → `in_progress` → `resolved` → `closed`. Each step writes to `issue_history`. Submission has no previous status. Assignment details are also recorded in `audit_logs.details`. |
-| Edits | The student who reported an unfinished issue can edit it. A successful change records `issue.updated` with the issue ID, current status and changed field names in `audit_logs`. An edit leaves the status history intact. Rejected and unchanged edits add no audit row. |
+| Edits | The [issue policy](../app/Policies/IssuePolicy.php) allows admins to edit reports. Students may edit their own unassigned reports only in `submitted` or `acknowledged`. A change records `issue.updated` with the issue ID, current status and changed field names in `audit_logs`. Edits leave status history intact. Rejected and unchanged edits add no audit row. |
 | Service targets | Assignment requires active staff in the selected department and copies `departments.slas_hours` into `issues.target_hours`. Migration 000003 backfills reports that already have a department using its target at migration time. Reports without a department retain `NULL`. The dashboard measures service compliance for resolved or closed reports with a valid creation-to-resolution interval and a target. |
-| Settings | `settings` stores `campus.default_sla` as text. The settings API falls back to 48 hours. The department API requires an explicit `slas_hours` value from 1 to 8,760. Changing the default leaves existing snapshots intact. |
-| Comments and attachments | Replies must share their parent’s issue and visibility. Moderation records an audit event and deletes the comment. Attachments store private file metadata. Removing the row leaves file cleanup to the application. |
-| Following and inbox | `bookmarks` records follows. The reporter follows on submission and the assignee follows on assignment. `ReportUpdates` writes `issue_id` and `event` as JSON text in `notifications.data`. |
-| Feedback | MySQL enforces `valid_rating CHECK (rating BETWEEN 1 AND 5)` and one review per issue and user pair. The API allows only the student who reported a resolved or closed issue to rate it. |
+| Comments and attachments | Replies share their parent’s issue and visibility. Only assigned staff and admins can read internal notes. Attachments store private file metadata. The download route checks both the signed URL and the caller’s access to the issue. |
+| Following | `bookmarks` records follows. The reporter follows on submission and the assignee follows on assignment. A bookmark grants no additional access to an issue. |
+| Feedback | MySQL enforces `valid_rating CHECK (rating BETWEEN 1 AND 5)` and a unique `(issue_id, user_id)` pair. The [controller](../app/Http/Controllers/IssueFeedbackController.php) locks the report and accepts a single rating from its active student reporter after resolution or closure. The API limits the optional comment to 1,000 characters. |
+| Ratings and deletion | A review leaves status and history unchanged. Soft deletion retains the feedback row but excludes the issue from dashboard rating counts and averages. Hard deletion of the issue cascades to feedback. |
+| Settings | The schema includes settings storage. The [API routes](../routes/api.php) expose no settings management endpoint. |
+
+### Notification storage proposed in PR #27
+
+The proposed [listener](https://github.com/zubaria154/Campuscare/blob/ffe2bc8ea7a7b64070bf118b90e94b407708c2a8/app/Listeners/RecordIssueNotifications.php) writes one row per eligible recipient in the same transaction as a submission, a status change, a comment or a successful feedback submission. A rejected or duplicate rating creates no inbox rows. Recipients are active admins, the active assigned staff member and the active student reporter. Internal notes exclude the student. An eligible actor also receives a row so their other devices can refresh.
+
+- `notifications.id` is a UUID. `notifiable_type` and `notifiable_id` identify the recipient.
+- `type` stores `issue.submitted`, `issue.status`, `issue.comment` or, with PR #30, `issue.feedback`. The rating and comment stay out of the inbox. The JSON text in `data` contains only `issue_id` and the status at that time, for example `{"issue_id":42,"status":"assigned"}`.
+- `read_at` stays `NULL` until the recipient marks the notification as read. The historical issue ID in `data` has no foreign key. Fetch the current issue under its own access policy.
 
 ## Foreign keys and deletion
 
-Only `issues` uses soft deletion. Setting `deleted_at` preserves dependent records. The directory API blocks removal of a category or department referenced by any report, including a soft-deleted one. It also blocks removal of departments with members. The 18 database rules below apply to permanent deletion.
+Only admins can delete a report through the API. The controller sets `issues.deleted_at`, preserves dependent records and writes `issue.deleted` to `audit_logs`. The 18 database rules below apply to permanent deletion.
 
 | Parent | CASCADE — remove children | RESTRICT — block deletion | SET NULL — clear the reference |
 | --- | --- | --- | --- |
@@ -211,7 +219,7 @@ Migration 000001 creates users and issues first. Migration 000002 creates depart
 
 ## Indexes
 
-### Shared by both versions
+### Base indexes
 
 | Table | Indexed columns | Purpose |
 | --- | --- | --- |
@@ -226,35 +234,35 @@ Migration 000001 creates users and issues first. Migration 000002 creates depart
 | `settings` | UNIQUE `key` | Keep one value per setting |
 | `personal_access_tokens` | UNIQUE `token` and `(tokenable_type, tokenable_id)` | Authenticate tokens and find their owner |
 
-### Additional issue indexes in PR #23
+### Search and queue indexes
 
 | Migration | Index on `issues` | Columns in index order | Purpose |
 | --- | --- | --- | --- |
-| [000005](https://github.com/zubaria154/Campuscare/blob/8688b3249940dcad9506e3b868d326b38e8529f2/database/migrations/2026_12_28_000005_add_issue_search_index.php) | `issues_title_description_fulltext` | `(title, description)` | MySQL FULLTEXT search |
-| [000006](https://github.com/zubaria154/Campuscare/blob/8688b3249940dcad9506e3b868d326b38e8529f2/database/migrations/2026_12_30_000006_index_issue_queues.php) | `issues_student_queue` | `(deleted_at, reporter_id, created_at, id)` | List a student’s reports by date |
+| [000005](../database/migrations/2026_12_28_000005_add_issue_search_index.php) | `issues_title_description_fulltext` | `(title, description)` | MySQL FULLTEXT search |
+| [000006](../database/migrations/2026_12_30_000006_index_issue_queues.php) | `issues_student_queue` | `(deleted_at, reporter_id, created_at, id)` | List a student’s reports by date |
 | 000006 | `issues_staff_queue` | `(deleted_at, assigned_to, created_at, id)` | List a staff member’s assignments by date |
 
-The queue indexes support queries that select non-deleted rows for one user and order by creation time with `id` as the tie-breaker. The active dashboard queue also sorts by priority. The [query-plan checks](https://github.com/zubaria154/Campuscare/blob/8688b3249940dcad9506e3b868d326b38e8529f2/scripts/check-queue-plans.php) cover date ordering.
+The queue indexes support queries that select non-deleted rows for one user and order by creation time with `id` as the tie-breaker. The active dashboard queue also sorts by priority. The [query-plan checks](../scripts/check-queue-plans.php) cover date ordering.
 
-Migration 000005 runs only on MySQL. The list API still uses escaped `LIKE` patterns for substring searches. The [MySQL verification script](https://github.com/zubaria154/Campuscare/blob/8688b3249940dcad9506e3b868d326b38e8529f2/scripts/verify-mysql84.php) exercises full-text search separately. Rolling back 000006 and then 000005 removes only the three additional indexes.
+Migration 000005 creates its full-text index only on MySQL. The list API still uses escaped `LIKE` patterns for substring searches. The [MySQL verification script](../scripts/verify-mysql84.php) exercises full-text search separately. Rolling back 000006 and then 000005 removes only the three additional indexes.
 
-## Framework tables and sessions
+## Framework tables and bearer tokens
 
 Laravel tracks migration batches in `migrations` (`id`, `migration`, `batch`). Sanctum’s `personal_access_tokens` holds `id`, `tokenable_type`, `tokenable_id`, `name`, `token` (64 characters) and nullable `abilities`, `last_used_at`, `expires_at`, `created_at` and `updated_at`.
 
-The token owner and notification recipient use polymorphic type and ID pairs. Neither has a database foreign key. [PR #23’s User model](https://github.com/zubaria154/Campuscare/blob/8688b3249940dcad9506e3b868d326b38e8529f2/app/Models/User.php) removes tokens and notifications when an Eloquent user deletion fires the `deleted` event. Direct SQL deletion bypasses that event.
+The token owner and notification recipient use polymorphic type and ID pairs. Neither has a database foreign key. [The User model](../app/Models/User.php) removes tokens and notifications when an Eloquent user deletion fires the `deleted` event. Direct SQL deletion bypasses that event.
 
-Both versions use [session login](https://github.com/zubaria154/Campuscare/blob/050e703929498b1557607138cd7b83f26666e2b0/routes/web.php). A successful `POST /api/v1/login` returns 204 and establishes a session. The example environment uses files for sessions and cache, and Redis for queues. These drivers require no additional SQL tables.
+[Login](../app/Http/Controllers/AuthController.php) at `POST /api/v1/auth/login` returns HTTP 200 with `user`, `token` and `expires_at` for an active account. Send `Authorization: Bearer <token>` on protected requests. A portal token lasts two hours, or 30 days with `remember: true`. The [portal gate](../app/Providers/AppServiceProvider.php) checks active status and the token’s portal, role and `session_version` abilities. Logout deletes the current token.
 
 ## Reading reports through the API
 
-Both versions support full report edits with `PUT /api/v1/issues/{id}`. The [PR #23 API contract](https://github.com/zubaria154/Campuscare/blob/8688b3249940dcad9506e3b868d326b38e8529f2/docs/api-contract.md) also supports partial edits with `PATCH` and exposes `GET /api/v1/issues/{id}/history`. Student history responses omit staff notes and the actor ID.
+The [issue API](issue-api-week3.md) accepts partial edits via `PUT` or `PATCH` at `/api/v1/issues/{issue}`. Both the issue detail and `GET /api/v1/issues/{issue}/history` omit staff notes and actor IDs for students.
 
-Both dashboards count the first four workflow states as open. On `develop` at `050e703`, the list accepts the six stored statuses. PR #23 adds two query options without changing the status enum.
+The [dashboard](../app/Http/Controllers/IssueAnalyticsController.php) counts the first four workflow states as open. The [list filters](../app/Http/Requests/ListIssuesRequest.php) distinguish that count from the legacy alias.
 
-| PR #23 list filter | Matching stored statuses |
+| Query on `GET /api/v1/issues` | Matching stored statuses |
 | --- | --- |
 | `status=open` | `submitted` only |
 | `status_group=active` | `submitted`, `acknowledged`, `assigned`, `in_progress` |
 
-Use `status_group=active` with the same account and dashboard filters to reproduce the open count. The two filter options are mutually exclusive.
+To verify the dashboard, use the same staff or admin account and the same `days`, `building` and `department_id` filters. Compare `open` with `meta.total` from the list using `status_group=active`. Sending `status` and `status_group` together returns HTTP 422.

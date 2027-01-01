@@ -1,0 +1,163 @@
+openapi: 3.0.3
+info:
+  title: CampusCare database and issue API with PR 27
+  version: 1.1.0
+  description: >-
+    This preview reuses all 24 shared operations including the directory and feedback
+    and adds three notification operations from PR 27 at ffe2bc8. Use an active Sanctum
+    bearer token on protected routes.
+servers:
+  - url: http://127.0.0.1:8184/api/v1
+    description: Isolated local demo
+security:
+  - bearerAuth: []
+paths:
+  /health:
+    $ref: './openapi.yaml#/paths/~1health'
+  /departments:
+    $ref: './openapi.yaml#/paths/~1departments'
+  /directory:
+    $ref: './openapi.yaml#/paths/~1directory'
+  /categories:
+    $ref: './openapi.yaml#/paths/~1categories'
+  /auth/register:
+    $ref: './openapi.yaml#/paths/~1auth~1register'
+  /auth/login:
+    $ref: './openapi.yaml#/paths/~1auth~1login'
+  /auth/me:
+    $ref: './openapi.yaml#/paths/~1auth~1me'
+  /auth/logout:
+    $ref: './openapi.yaml#/paths/~1auth~1logout'
+  /users/{user}/approve:
+    $ref: './openapi.yaml#/paths/~1users~1{user}~1approve'
+  /issues:
+    $ref: './openapi.yaml#/paths/~1issues'
+  /dashboard:
+    $ref: './openapi.yaml#/paths/~1dashboard'
+  /analytics/summary:
+    $ref: './openapi.yaml#/paths/~1analytics~1summary'
+  /analytics/by-category:
+    $ref: './openapi.yaml#/paths/~1analytics~1by-category'
+  /issues/{issue}:
+    $ref: './openapi.yaml#/paths/~1issues~1{issue}'
+  /attachments/{attachment}:
+    $ref: './openapi.yaml#/paths/~1attachments~1{attachment}'
+  /issues/{issue}/status:
+    $ref: './openapi.yaml#/paths/~1issues~1{issue}~1status'
+  /issues/{issue}/feedback:
+    $ref: './openapi.yaml#/paths/~1issues~1{issue}~1feedback'
+  /issues/{issue}/history:
+    $ref: './openapi.yaml#/paths/~1issues~1{issue}~1history'
+  /issues/{issue}/comments:
+    $ref: './openapi.yaml#/paths/~1issues~1{issue}~1comments'
+  /notifications:
+    get:
+      tags: [Notifications]
+      operationId: listNotifications
+      summary: Read the signed-in user's inbox
+      description: Up to 20 newest entries per page. The unread count spans the entire inbox.
+      parameters:
+        - name: page
+          in: query
+          schema: {type: integer, minimum: 1, maximum: 1000000}
+      responses:
+        '200':
+          description: Private issue updates without report or comment text.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, unread_count, has_more]
+                properties:
+                  unread_count: {type: integer, minimum: 0}
+                  has_more: {type: boolean}
+                  data:
+                    type: array
+                    maxItems: 20
+                    items:
+                      type: object
+                      required: [id, type, data, created_at, read_at]
+                      properties:
+                        id: {type: string, format: uuid}
+                        type: {type: string, example: issue.feedback}
+                        data:
+                          type: object
+                          required: [issue_id, status]
+                          additionalProperties: false
+                          properties:
+                            issue_id: {type: integer, minimum: 1}
+                            status: {type: string, example: resolved}
+                        created_at: {type: string, format: date-time}
+                        read_at: {type: string, format: date-time, nullable: true}
+        '401':
+          $ref: './openapi.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: './openapi.yaml#/components/responses/Forbidden'
+        '422':
+          $ref: './openapi.yaml#/components/responses/ValidationError'
+        '429':
+          $ref: './openapi.yaml#/components/responses/RateLimited'
+  /notifications/{id}/read:
+    patch:
+      tags: [Notifications]
+      operationId: markNotificationRead
+      summary: Mark a notification in your own inbox as read
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+      responses:
+        '204':
+          description: Read, including a repeated request. The body is empty.
+        '401':
+          $ref: './openapi.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: './openapi.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: './openapi.yaml#/components/responses/NotFound'
+        '429':
+          $ref: './openapi.yaml#/components/responses/RateLimited'
+  /broadcasting/auth:
+    post:
+      tags: [Notifications]
+      operationId: authorizePrivateChannel
+      summary: Authorize the current user's private Echo channel
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [socket_id, channel_name]
+              properties:
+                socket_id: {type: string, pattern: '^[0-9]+\.[0-9]+$', maxLength: 64, example: '123.456'}
+                channel_name: {type: string, maxLength: 100, example: private-users.1}
+      responses:
+        '200':
+          description: Authorization for the caller's own private channel.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [auth]
+                properties:
+                  auth: {type: string, minLength: 1}
+        '401':
+          $ref: './openapi.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: './openapi.yaml#/components/responses/Forbidden'
+        '422':
+          $ref: './openapi.yaml#/components/responses/ValidationError'
+        '429':
+          $ref: './openapi.yaml#/components/responses/RateLimited'
+        '503':
+          description: Broadcasting is disabled on this installation.
+          content:
+            application/json:
+              schema:
+                $ref: './openapi.yaml#/components/schemas/Error'
+components:
+  securitySchemes:
+    bearerAuth:
+      $ref: './openapi.yaml#/components/securitySchemes/bearerAuth'

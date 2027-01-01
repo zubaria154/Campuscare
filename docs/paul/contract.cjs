@@ -13,7 +13,15 @@ const fixture = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0l
 const ajv = addFormats(new Ajv({strictSchema: false, strictTypes: false, allErrors: true}));
 
 async function run() {
-  const spec = await SwaggerParser.validate(path.join(__dirname, 'openapi.yaml'), {resolve: {external: false}});
+  const realtime = process.env.CHECK_REALTIME === '1';
+  // Check the preview on both builds, even when notification routes are not installed.
+  const baseline = await SwaggerParser.validate(path.join(__dirname, 'openapi.yaml'), {resolve: {external: false}});
+  const preview = await SwaggerParser.validate(path.join(__dirname, 'openapi-pr27.yaml'), {resolve: {http: false}});
+  for (const [uri, item] of Object.entries(baseline.paths)) {
+    assert.ok(Object.hasOwn(preview.paths, uri), 'Notification preview is missing ' + uri);
+    assert.deepEqual(preview.paths[uri], item, 'Notification preview differs from baseline at ' + uri);
+  }
+  const spec = realtime ? preview : baseline;
   const routes = JSON.parse(fs.readFileSync(path.join(dir, 'routes.json'), 'utf8'));
   const actual = routes.flatMap(({method, uri}) => method.split('|')
     .filter(m => m !== 'HEAD').map(m => m + ' ' + uri.replace(/^api\/v1/, '')));
@@ -22,16 +30,34 @@ async function run() {
     for (const [method, op] of Object.entries(item)) {
       if (!op.responses) continue;
       const key = method.toUpperCase() + ' ' + uri;
-      ops.push({key, pattern: new RegExp('^' + key.replace(/\{\w+\}/g, '[0-9]+') + '$'), op});
+      const pattern = key.replace(/\{(\w+)\}/g, (_, name) => {
+        const parameter = op.parameters?.find(p => p.in === 'path' && p.name === name);
+        if (parameter?.schema.format === 'uuid') return '[a-fA-F0-9]{8}(?:-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}';
+        assert.equal(parameter?.schema.type, 'integer', 'Unsupported path parameter in ' + key);
+        return '[0-9]+';
+      });
+      ops.push({key, pattern: new RegExp('^' + pattern + '$'), op});
     }
   }
   assert.deepEqual(ops.map(o => o.key).sort(), actual.sort(), 'Route definitions diverge');
+  const team = await SwaggerParser.validate(path.resolve(__dirname, '../../campuscare-week1/docs/openapi.yaml'),
+    {resolve: {external: false}});
+  const shared = Object.entries(team.paths).flatMap(([uri, item]) => Object.keys(item)
+    .filter(method => item[method].responses).map(method => method.toUpperCase() + ' ' + uri));
+  assert.deepEqual(shared.sort(), actual, 'Team OpenAPI and Laravel routes diverge');
+  const lookup = spec.paths['/directory'].get;
+  const teamLookup = team.paths['/directory'].get;
+  assert.deepEqual(teamLookup.parameters, lookup.parameters, 'Directory filters differ between specifications');
+  assert.deepEqual(teamLookup.responses['200'], lookup.responses['200'], 'Directory responses differ between specifications');
   console.log('Swagger Parser validated OpenAPI ' + spec.openapi + ' and matched ' + ops.length + ' Laravel operations.');
   fs.writeFileSync(path.join(dir, 'probe.png'), fixture, {flag:'wx'});
   const summary = await new Promise((resolve, reject) => {
     newman.run({
       collection,
-      envVar: [{key: 'demoPassword', value: process.env.CAMPUSCARE_DEMO_PASSWORD}],
+      envVar: [
+        {key: 'demoPassword', value: process.env.CAMPUSCARE_DEMO_PASSWORD},
+        {key: 'realtime', value: String(realtime)}
+      ],
       workingDir: dir, insecureFileRead: false, ignoreRedirects: true,
       timeoutRequest: 10000, timeout: 120000
     }, (error, result) => error ? reject(error) : resolve(result));
@@ -42,7 +68,8 @@ async function run() {
     console.error('Failed:', failure.source.name, failure.error.name);
   }
   assert.equal(failures.length, 0, 'Collection failed');
-  assert.equal(executions.length, collection.item.length, 'Incomplete run');
+  const expectedItems = collection.item.filter(item => realtime || !item.name.startsWith('[PR 27] '));
+  assert.deepEqual(executions.map(e => e.item.name), expectedItems.map(i => i.name), 'Incomplete run');
   assert.ok(stats.assertions.total >= executions.length);
   console.log('Newman ' + require('newman/package.json').version + ': ' +
     stats.requests.total + ' requests and ' + stats.assertions.total + ' assertions passed.');
@@ -81,6 +108,6 @@ async function run() {
   }
   assert.deepEqual([...successes].sort(), actual.sort(), 'Missing successful operations');
   console.log('All ' + successes.size + ' operations succeeded at least once. Checked ' +
-    json + ' JSON responses, ' + binary + ' PNG and ' + empty + ' empty response.');
+    json + ' JSON responses, ' + binary + ' PNG and ' + empty + ' empty response(s).');
 }
 run().catch(error => { console.error(error.message); process.exitCode = 1; });

@@ -63,6 +63,16 @@ demo=$(openssl rand -hex 20)
 CAMPUSCARE_DEMO_PASSWORD="$demo" php artisan db:seed --class=CampusDemoSeeder --no-interaction
 php docs/paul/check-data.php seeded
 php artisan route:list --path=api/v1 --json > "$work/routes.json"
+# #27 can sign its own channel locally. Discard any queued pushes and use no external service.
+export CHECK_REALTIME=0 BROADCAST_CONNECTION=null
+if [[ -f app/Http/Controllers/NotificationController.php ]]; then
+  export CHECK_REALTIME=1 BROADCAST_CONNECTION=pusher QUEUE_CONNECTION=null
+  export PUSHER_APP_ID=123 PUSHER_APP_KEY=local PUSHER_APP_CLUSTER=mt1
+  export PUSHER_APP_SECRET="$(openssl rand -hex 32)" PUSHER_HOST=127.0.0.1 PUSHER_PORT=1
+  php -r 'require "vendor/autoload.php"; $app = require "bootstrap/app.php";
+    $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
+    if (!(app("queue")->connection() instanceof Illuminate\Queue\NullQueue)) exit(1);'
+fi
 php -d variables_order=EGPCS -S 127.0.0.1:8184 -t public "$router" >"$work/http.log" 2>&1 &
 server=$!
 sleep 1
@@ -80,11 +90,11 @@ for accept in '*/*' ''; do
 done
 # Pass only a temporary classroom password to the runner. No report containing tokens is saved.
 (
-  unset APP_KEY DB_PASSWORD
+  unset APP_KEY DB_PASSWORD PUSHER_APP_SECRET
   export NODE_PATH="$work/node_modules"
   if [[ ${CHECK_SWAGGER_UI:-0} == 1 ]]; then
-    if ! node docs/paul/swagger-smoke.cjs; then
-      # Only the three unauthenticated reads have run. Print exception classes, never raw logs.
+    if ! node docs/paul/swagger-smoke.cjs "$work/routes.json"; then
+      # Only guest requests have run. Print exception classes, never raw logs.
       grep -Eo '[[:alnum:]_]+(Exception|Error)' "$work/http.log" | sort -u | head || true
       exit 1
     fi

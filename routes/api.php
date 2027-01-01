@@ -1,9 +1,11 @@
 <?php
 
+use App\Http\Controllers\AssignmentDirectoryController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\IssueAnalyticsController;
 use App\Http\Controllers\IssueCommentController;
 use App\Http\Controllers\IssueController;
+use App\Http\Controllers\IssueFeedbackController;
 use App\Http\Controllers\IssueWorkflowController;
 use App\Http\Controllers\ListIssuesController;
 use App\Models\Category;
@@ -23,6 +25,7 @@ Route::prefix('v1')->middleware('throttle:portal-api')->group(function () {
         Route::middleware('can:portal')->group(function () {
             Route::patch('users/{user}/approve', [AuthController::class, 'approve'])->middleware('can:approve-students');
             Route::get('categories', fn () => Category::where('is_active', true)->get(['id', 'name', 'default_priority']));
+            Route::get('directory', AssignmentDirectoryController::class)->middleware('can:view-assignment-directory');
             Route::get('dashboard', [IssueAnalyticsController::class, 'dashboard']);
             Route::get('analytics/summary', [IssueAnalyticsController::class, 'summary']);
             Route::get('analytics/by-category', [IssueAnalyticsController::class, 'byCategory']);
@@ -31,6 +34,7 @@ Route::prefix('v1')->middleware('throttle:portal-api')->group(function () {
             Route::prefix('issues/{issue}')->whereNumber('issue')->group(function () {
                 Route::patch('status', [IssueWorkflowController::class, 'transition']);
                 Route::get('history', [IssueWorkflowController::class, 'history']);
+                Route::post('feedback', IssueFeedbackController::class);
                 Route::get('comments', [IssueCommentController::class, 'index']);
                 Route::post('comments', [IssueCommentController::class, 'store']);
             });
