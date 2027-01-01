@@ -23,6 +23,11 @@ class IssuePolicy
         };
     }
 
+    public function rate(User $user, Issue $issue): bool
+    {
+        return $user->role === 'student' && $this->view($user, $issue);
+    }
+
     public function update(User $user, Issue $issue): bool
     {
         return $user->role === 'admin' || ($user->role === 'student'
