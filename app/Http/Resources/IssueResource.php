@@ -15,6 +15,7 @@ class IssueResource extends JsonResource
             'assigned_to', 'department_id', 'target_hours', 'resolved_at',
             'location_building', 'location_floor', 'location_room', 'created_at', 'updated_at',
         ]) + [
+            'review' => $this->whenLoaded('feedback', fn () => $this->feedback->first()?->only(['rating', 'comment'])),
             'history' => $this->whenLoaded('history', fn () => IssueHistoryResource::collection($this->history)),
             'attachments' => $this->whenLoaded('attachments', fn () => $this->attachments->map(fn ($file) => [
                 'id' => $file->id,

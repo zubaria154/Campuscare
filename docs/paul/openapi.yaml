@@ -3,9 +3,10 @@ info:
   title: CampusCare database and issue API
   version: 1.0.0
   description: >-
-    Group API including the work through PR #19. Send Accept: application/json. Authorize with the raw
-    Sanctum token returned by login. Only the signed attachment URL includes its own /api/v1 prefix. See
-    api.md for scope and testing.md for the executable collection.
+    The issue API includes the reporter feedback operation from PR 30. The PR 27
+    notification preview in openapi-pr27.yaml references these paths. Send Accept:
+    application/json and authorize with the raw Sanctum token returned by login.
+    Only signed attachment URLs already include the /api/v1 prefix.
 servers:
   - url: http://127.0.0.1:8184/api/v1
     description: Isolated local demo
@@ -611,7 +612,8 @@ paths:
       summary: Read an issue
       description: >-
         The reporting student, assigned staff member or an administrator may access this issue. Includes
-        attachment links and status history with private fields omitted for students.
+        attachment links, status history with private fields omitted for students and the
+        reporter's review. The review is null until feedback is submitted. Lists omit it.
       parameters:
         - name: issue
           in: path
@@ -873,6 +875,55 @@ paths:
           $ref: '#/components/responses/ValidationError'
         '429':
           $ref: '#/components/responses/RateLimited'
+  /issues/{issue}/feedback:
+    post:
+      tags: [Feedback]
+      operationId: submitIssueFeedback
+      summary: Rate a resolved or closed report once
+      description: >-
+        Only the active student who reported the issue can submit feedback. Use a JSON integer
+        for rating and omit identity fields. A duplicate or an unfinished issue returns 409.
+        The operation leaves the issue status and history unchanged. With PR 27 installed,
+        a successful submission creates an issue.feedback notification without the review text.
+      parameters:
+        - name: issue
+          in: path
+          required: true
+          schema: {type: integer, minimum: 1}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [rating]
+              properties:
+                rating: {type: integer, minimum: 1, maximum: 5}
+                comment: {type: string, nullable: true, maxLength: 1000}
+            example: {rating: 5, comment: The light works again.}
+      responses:
+        '201':
+          description: Saved feedback with no account details.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    $ref: '#/components/schemas/IssueReview'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '429':
+          $ref: '#/components/responses/RateLimited'
   /issues/{issue}/history:
     get:
       tags:
@@ -1041,6 +1092,22 @@ components:
           schema:
             $ref: '#/components/schemas/Error'
   schemas:
+    IssueReview:
+      type: object
+      required: [rating, comment]
+      additionalProperties: false
+      properties:
+        rating: {type: integer, minimum: 1, maximum: 5}
+        comment: {type: string, nullable: true, maxLength: 1000}
+    OptionalIssueReview:
+      description: Null until the reporter rates the issue.
+      type: object
+      nullable: true
+      required: [rating, comment]
+      additionalProperties: false
+      properties:
+        rating: {type: integer, minimum: 1, maximum: 5}
+        comment: {type: string, nullable: true, maxLength: 1000}
     Error:
       type: object
       required:
@@ -1811,7 +1878,10 @@ components:
           required:
             - attachments
             - history
+            - review
           properties:
+            review:
+              $ref: '#/components/schemas/OptionalIssueReview'
             attachments:
               type: array
               items:

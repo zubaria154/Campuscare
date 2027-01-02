@@ -49,6 +49,10 @@ switch ($argv[1] ?? '') {
         break;
     case 'after':
         $deleted = DB::table('issues')->whereNotNull('deleted_at')->sole();
+        $review = DB::table('feedback')->where('issue_id', $deleted->id)->sole();
+        verify($review->user_id === $deleted->reporter_id && $review->rating === 1
+            && $review->comment === 'The repair took several visits.', 'Unexpected feedback after retry.');
+        echo "Verified the reporter owns one unchanged rating after retry and soft deletion.\n";
         $edits = DB::table('audit_logs')->where('action', 'issue.updated')->orderBy('id')->get();
         verify($edits->count() === 2, 'Expected two edits and no duplicate or rejected edits.');
         foreach (['title', 'location_room'] as $index=>$field) {
