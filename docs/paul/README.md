@@ -12,6 +12,12 @@ This is the release documentation and API evidence for the four-week assignment 
 2. To test without keeping a database, install the locked PHP dependencies in a fresh checkout. Run `CHECK_SWAGGER_UI=1 bash docs/paul/verify.sh` with the [test prerequisites](testing.md). The collection signs in as three roles. The automated test uses temporary credentials.
 3. For integration, compare the [documented issue filters](api.md#filters-dashboard-and-sla) with [PR #17](https://github.com/zubaria154/Campuscare/pull/17). Keep one shared specification after review. Repeat the checks on the combined project before release.
 
+## Feedback update
+
+[Reporter ratings](api.md#feedback-and-ratings) add one operation to the original handoff.
+For this branch use the [feedback verification results](testing.md#feedback-verification).
+The figures below document the earlier runs.
+
 ## Verification
 
 The [PR #20 baseline run](https://github.com/zubaria154/Campuscare/actions/runs/52672370703/job/163006473485) on [86b4ae9](https://github.com/zubaria154/Campuscare/commit/86b4ae9a0504abf6b0455370c474f829449e7699) used a new MySQL 8.4.13 database, PHP 8.3.6 and Laravel 12.78.0 on GitHub Actions. The API checks used a restricted database account. The regression and recovery checks used a second isolated instance.
